@@ -26,8 +26,9 @@ use App\Http\Controllers\LocationController;
 
 // ------------------------------------------------------------------------------------------------------------------------------------ //
 // LOGIN
-Route::post('/forgot/password', [LoginController::class, 'forgot_password']);
+Route::get('/', [LoginController::class, 'login']);
 Route::post('/validate', [LoginController::class, 'validate_user']);
+Route::post('/forgot/password', [LoginController::class, 'forgot_password']);
 Route::get('logout', [LoginController::class, 'logout']);
 // ------------------------------------------------------------------------------------------------------------------------------------ //
 
@@ -208,25 +209,3 @@ Route::get('/laravel/clear-all', function () {
 });
 // ------------------------------------------------------------------------------------------------------------------------------------ //
 // -----------------------------------------------------ADMIN SIDE--------------------------------------------------------------------- //
-
-// ----------------------------------------------------HOMEPAGE SIDE------------------------------------------------------------------- //
-Route::get('/', [MainController::class, 'home']);
-Route::get('/announcements', [MainController::class, 'announcements']);
-Route::get('/about', [MainController::class, 'about']);
-Route::get('/about/vision-mission', [MainController::class, 'vision_mission']);
-Route::get('/about/goals-objectives', [MainController::class, 'goals_objectives']);
-Route::get('/about/board-of-members', [MainController::class, 'board_members']);
-Route::get('/about/partners', [MainController::class, 'partners']);
-Route::get('/itanong-mo-kay-attorney/ask-question', [MainController::class, 'attorney_ask']);
-Route::post('/itanong-mo-kay-attorney/ask-question/submit', [MainController::class, 'attorney_ask_submit']);
-Route::get('/itanong-mo-kay-attorney/answers', [MainController::class, 'attorney_answers']);
-Route::get('/itanong-mo-kay-attorney/my-questions', [MainController::class, 'attorney_my_questions']);
-// - Registration
-Route::get('client/registration', [MainController::class, 'client_registration']);
-Route::post('client/registration/save', [MainController::class, 'client_registration_save']);
-// - Account Setup
-Route::get('account/personal-id', [UserController::class, 'homepage_account_personal_id']);
-Route::get('account/personal-details', [UserController::class, 'homepage_account_personal_details']);
-Route::post('account/update/password', [UserController::class, 'homepage_account_update_password']);
-Route::post('account/forgot/password', [UserController::class, 'homepage_account_forgot_password']);
-// ----------------------------------------------------HOMEPAGE SIDE------------------------------------------------------------------- //
