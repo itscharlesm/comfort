@@ -1,9 +1,9 @@
 <aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
     <div class="sidebar-brand">
         <a href="#" class="brand-link">
-            <img src="{{ asset('images/logos/kahsei.png') }}" alt="KAHSEI logo" class="brand-image"
+            <img src="{{ asset('images/logos/comfort.png') }}" alt="COMFORT logo" class="brand-image"
                 style="width:35px; height:35px; object-fit:cover;">
-            <span class="brand-text fw-light">KAHSEI</span>
+            <span class="brand-text fw-light">COMFORT SPA</span>
         </a>
     </div>
 
