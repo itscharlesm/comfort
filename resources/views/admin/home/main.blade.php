@@ -27,7 +27,7 @@
 
             @php
                 // Roles that can see announcements (EASY TO UPDATE)
-                $announcementRoles = ['SUPERADMIN', 'ADMIN', 'STAFF', 'GOVERNMENT', 'ATTORNEY', 'ATTORNEY STAFF'];
+                $announcementRoles = ['SUPERADMIN', 'ADMIN', 'STAFF'];
 
                 // Check access
                 $canViewAnnouncements = false;
@@ -72,12 +72,12 @@
                             <div class="{{ $canViewRecentUsers ? 'col-md-8' : 'col-md-12' }}">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
                                     <h5 class="mb-0">
-                                        <span class="badge text-bg-info">
+                                        <span class="badge bg-pink">
                                             <i class="fa fa-bullhorn"></i> Announcements
                                         </span>
                                     </h5>
-                                    @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('STAFF') == '1' || session('GOVERNMENT') == '1')
-                                        <a class="btn btn-primary" href="javascript:void(0)" data-bs-toggle="modal"
+                                    @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('STAFF') == '1')
+                                        <a class="btn btn-pink" href="javascript:void(0)" data-bs-toggle="modal"
                                             data-bs-target="#newAnnouncementModal">
                                             <i class="fa fa-comment"></i> Compose
                                         </a>
@@ -102,17 +102,6 @@
                                                 <h5 class="card-title mb-0">
                                                     <i class="fas fa-newspaper text-primary me-1"></i>
                                                     {{ $announcement->ann_title }}
-                                                    @php
-                                                        $annCategory = $announcement->ann_category ?? 'GENERAL';
-                                                        $annCategoryColors = [
-                                                            'GENERAL' => 'text-bg-secondary',
-                                                            'KAHSEI' => 'text-bg-success',
-                                                            'GOVERNMENT' => 'text-bg-primary',
-                                                        ];
-                                                    @endphp
-                                                    <span class="badge {{ $annCategoryColors[$annCategory] ?? 'text-bg-secondary' }} ms-2 align-middle">
-                                                        {{ $annCategory }}
-                                                    </span>
                                                 </h5>
                                                 <small class="text-muted">
                                                     <i class="fas fa-clock"></i>
@@ -129,15 +118,11 @@
                                                 <p class="mb-0">{{ $announcement->ann_content }}</p>
                                             </div>
                                             @php
-                                                // Admins can delete any post. GOVERNMENT users can delete only their own
-                                                // posts that are tagged GOVERNMENT.
+                                                // Only SUPERADMIN, ADMIN and STAFF can delete announcements.
                                                 $canDeleteAnnouncement =
                                                     session('SUPERADMIN') == '1' ||
                                                     session('ADMIN') == '1' ||
-                                                    session('TRASH') == '1' ||
-                                                    (session('GOVERNMENT') == '1' &&
-                                                        $annCategory === 'GOVERNMENT' &&
-                                                        $announcement->ann_created_by == session('usr_id'));
+                                                    session('STAFF') == '1';
                                             @endphp
                                             @if ($canDeleteAnnouncement)
                                                 <div class="card-footer">
@@ -229,7 +214,7 @@
         aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
+                <div class="modal-header bg-success text-white">
                     <h5 class="modal-title" id="newAnnouncementModalLabel">Create New Announcement</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -241,25 +226,6 @@
                             <label for="ann_title">Title <span class="text-danger">*</span></label>
                             <input type="text" class="form-control text-uppercase" id="ann_title" name="ann_title"
                                 placeholder="Title" required />
-                        </div>
-                        <div class="mb-3">
-                            <label for="ann_category">Announcement Category <span class="text-danger">*</span></label>
-                            @php
-                                // GOVERNMENT-only users: not SUPERADMIN, ADMIN or STAFF
-                                $onlyGovernment = session('GOVERNMENT') == '1'
-                                    && session('SUPERADMIN') != '1'
-                                    && session('ADMIN') != '1'
-                                    && session('STAFF') != '1';
-                            @endphp
-                            <select class="form-select" id="ann_category" name="ann_category" required>
-                                @unless ($onlyGovernment)
-                                    <option value="GENERAL">GENERAL</option>
-                                @endunless
-                                <option value="GOVERNMENT">GOVERNMENT</option>
-                                @unless ($onlyGovernment)
-                                    <option value="KAHSEI">KAHSEI</option>
-                                @endunless
-                            </select>
                         </div>
                         <div class="mb-3">
                             <label for="ann_content">Message Content <span class="text-danger">*</span></label>
@@ -276,8 +242,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                        <button type="submit" class="btn btn-primary">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><span class="fa fa-close"></span> Close</button>
+                        <button type="submit" class="btn btn-success">
                             <span class="fa fa-save"></span> Save
                         </button>
                     </div>

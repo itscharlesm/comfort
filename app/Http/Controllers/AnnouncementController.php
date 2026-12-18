@@ -16,13 +16,11 @@ class AnnouncementController extends Controller
         $request->validate([
             'ann_title' => 'required|string',
             'ann_content' => 'required|string',
-            'ann_category' => 'required|in:GENERAL,KAHSEI,GOVERNMENT',
         ]);
 
         // Title and content are always stored in ALL CAPS
         $ann_title = mb_strtoupper($request->ann_title, 'UTF-8');
         $ann_content = mb_strtoupper($request->ann_content, 'UTF-8');
-        $ann_category = $request->ann_category;
 
         $ann_image = $request->file('ann_image');
 
@@ -83,7 +81,6 @@ class AnnouncementController extends Controller
                     'ann_uuid' => $file_uuid,
                     'ann_title' => $ann_title,
                     'ann_content' => $ann_content,
-                    'ann_category' => $ann_category,
                     'ann_image' => $fileName,
                     'ann_date_created' => \Carbon\Carbon::now(),
                     'ann_created_by' => session('usr_id')
@@ -95,7 +92,6 @@ class AnnouncementController extends Controller
                     'ann_uuid' => generateuuid(),
                     'ann_title' => $ann_title,
                     'ann_content' => $ann_content,
-                    'ann_category' => $ann_category,
                     'ann_image' => $ann_image,
                     'ann_date_created' => \Carbon\Carbon::now(),
                     'ann_created_by' => session('usr_id')
