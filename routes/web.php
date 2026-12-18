@@ -162,26 +162,6 @@ Route::middleware('role:SUPERADMIN,ADMIN,STAFF')->group(function () {
     Route::post('admin/profiling/users/reset/password/{usr_id}', [ProfilingController::class, 'users_reset_password']);
     Route::post('admin/profiling/users/delete/{usr_id}', [ProfilingController::class, 'users_delete']);
     Route::post('admin/profiling/users/restore/{usr_id}', [ProfilingController::class, 'users_restore']);
-    // - Board of Members
-    Route::get('admin/profiling/board-of-members/active', [ProfilingController::class, 'boards_active']);
-    Route::get('admin/profiling/board-of-members/deleted', [ProfilingController::class, 'boards_deleted']);
-    Route::post('admin/profiling/board-of-members/add', [ProfilingController::class, 'boards_add']);
-    Route::post('admin/profiling/board-of-members/update/user/{usr_id}', [ProfilingController::class, 'boards_update_user']);
-    Route::post('admin/profiling/board-of-members/reset/password/{usr_id}', [ProfilingController::class, 'boards_reset_password']);
-    Route::post('admin/profiling/board-of-members/delete/{usr_id}', [ProfilingController::class, 'boards_delete']);
-    Route::post('admin/profiling/board-of-members/restore/{usr_id}', [ProfilingController::class, 'boards_restore']);
-    // - For Approval Applicant
-    Route::get('admin/profiling/applicants/for-approval', [ProfilingController::class, 'applicants_for_approval']);
-    Route::post('admin/profiling/applicants/for-approval/approve/{usr_id}', [ProfilingController::class, 'applicants_approve']);
-    // - Approved Applicant
-    Route::get('admin/profiling/applicants/approved', [ProfilingController::class, 'applicants_approved']);
-    Route::post('admin/profiling/applicants/approved/reset/password/{usr_id}', [ProfilingController::class, 'applicants_reset_password']);
-    // - Deleted Applicants
-    Route::get('admin/profiling/applicants/deleted', [ProfilingController::class, 'applicants_deleted']);
-    Route::post('admin/profiling/applicants/deleted/restore/{usr_id}', [ProfilingController::class, 'applicants_deleted_restore']);
-    // - Applicants Functions
-    Route::get('admin/profiling/applicants/view/{usr_id}', [ProfilingController::class, 'applicants_view']);
-    Route::post('admin/profiling/applicants/delete/{usr_id}', [ProfilingController::class, 'applicants_delete']);
 });
 // ------------------------------------------------------------------------------------------------------------------------------------ //
 
