@@ -25,8 +25,10 @@ use App\Http\Controllers\LocationController;
 */
 
 // ------------------------------------------------------------------------------------------------------------------------------------ //
+Route::get('/', [MainController::class, 'login']);
+// ------------------------------------------------------------------------------------------------------------------------------------ //
+// ------------------------------------------------------------------------------------------------------------------------------------ //
 // LOGIN
-Route::get('/', [LoginController::class, 'login']);
 Route::post('/validate', [LoginController::class, 'validate_user']);
 Route::post('/forgot/password', [LoginController::class, 'forgot_password']);
 Route::get('logout', [LoginController::class, 'logout']);

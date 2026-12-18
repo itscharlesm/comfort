@@ -7,11 +7,6 @@ use DB;
 
 class LoginController extends Controller
 {
-    public function login()
-    {
-        return view('login');
-    }
-
     public function validate_user(Request $request)
     {
         $identifier = trim($request->email);
