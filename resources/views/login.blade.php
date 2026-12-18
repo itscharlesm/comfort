@@ -2,7 +2,7 @@
 <html lang="{{ app()->getLocale() }}">
 
 <head>
-    <title>Login | COMFORT MASSAGE SPA</title>
+    <title>Login | COMFORT MASSAGE SPA & HOME SERVICE</title>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="description" content="COMFORT MASSAGE SPA">

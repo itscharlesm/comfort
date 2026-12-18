@@ -156,7 +156,7 @@
                                 {{-- Recent users --}}
                                 <div class="col-md-4">
                                     <div class="card">
-                                        <div class="card-header text-bg-success">
+                                        <div class="card-header bg-pink">
                                             <h5 class="card-title mb-0">
                                                 <i class="fas fa-history"></i> Recent Users
                                             </h5>

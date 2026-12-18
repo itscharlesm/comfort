@@ -1,4 +1,4 @@
-<nav class="app-header navbar navbar-expand bg-success" data-bs-theme="dark">
+<nav class="app-header navbar navbar-expand" data-bs-theme="light" style="background-color: #ee8fb2;">
     <div class="container-fluid">
         {{-- Left navbar links --}}
         <ul class="navbar-nav">
