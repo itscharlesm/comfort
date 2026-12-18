@@ -8,7 +8,6 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\MessageController;
-use App\Http\Controllers\HomepageController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\ProfilingController;
 use App\Http\Controllers\LocationController;
@@ -24,19 +23,16 @@ use App\Http\Controllers\LocationController;
 |
 */
 
-// ------------------------------------------------------------------------------------------------------------------------------------ //
+// ----------------------------------------------------LOGIN PAGE---------------------------------------------------------------------- //
+// LOGIN PAGE
 Route::get('/', [MainController::class, 'login']);
-// ------------------------------------------------------------------------------------------------------------------------------------ //
-// ------------------------------------------------------------------------------------------------------------------------------------ //
-// LOGIN
+// LOGIN FUNCTIONS
 Route::post('/validate', [LoginController::class, 'validate_user']);
 Route::post('/forgot/password', [LoginController::class, 'forgot_password']);
 Route::get('logout', [LoginController::class, 'logout']);
-// ------------------------------------------------------------------------------------------------------------------------------------ //
+// ----------------------------------------------------LOGIN PAGE---------------------------------------------------------------------- //
 
 // -----------------------------------------------------ADMIN SIDE--------------------------------------------------------------------- //
-
-// ------------------------------------------------------------------------------------------------------------------------------------ //
 // HOME
 Route::get('admin/home', [AdminController::class, 'home']);
 // ------------------------------------------------------------------------------------------------------------------------------------ //
@@ -128,5 +124,4 @@ Route::get('/laravel/clear-all', function () {
 
     return response()->json(['message' => 'All caches and configurations cleared successfully!']);
 });
-// ------------------------------------------------------------------------------------------------------------------------------------ //
 // -----------------------------------------------------ADMIN SIDE--------------------------------------------------------------------- //
