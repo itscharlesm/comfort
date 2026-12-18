@@ -29,7 +29,7 @@
                     {{-- Home --}}
                     <li class="nav-item">
                         <a href="{{ url('admin/home') }}"
-                            class="nav-link {{ request()->is('admin/home') ? 'active bg-success' : '' }}">
+                            class="nav-link {{ request()->is('admin/home') ? 'active bg-pink' : '' }}">
                             <i class="nav-icon fas fa-home"></i>
                             <p>HOME</p>
                         </a>
@@ -38,7 +38,7 @@
                     {{-- Messages --}}
                     <li class="nav-item">
                         <a href="{{ url('messages') }}"
-                            class="nav-link {{ request()->is('messages*') ? 'active bg-success' : '' }}">
+                            class="nav-link {{ request()->is('messages*') ? 'active bg-pink' : '' }}">
                             <i class="nav-icon fas fa-comments"></i>
                             <p>MESSAGES</p>
                         </a>
@@ -47,7 +47,7 @@
                     {{-- Account --}}
                     <li class="nav-item">
                         <a href="{{ url('admin/account') }}"
-                            class="nav-link {{ request()->is('admin/account') ? 'active bg-success' : '' }}">
+                            class="nav-link {{ request()->is('admin/account') ? 'active bg-pink' : '' }}">
                             <i class="nav-icon fas fa-cog"></i>
                             <p>ACCOUNT</p>
                         </a>
@@ -61,7 +61,7 @@
                             {{-- Addresses --}}
                             <li class="nav-item">
                                 <a href="{{ url('admin/management/addresses/active') }}"
-                                    class="nav-link {{ request()->is('admin/management/addresses*') ? 'active bg-success' : '' }}">
+                                    class="nav-link {{ request()->is('admin/management/addresses*') ? 'active bg-pink' : '' }}">
                                     <i class="nav-icon fas fa-map-marker-alt"></i>
                                     <p>ADDRESSES</p>
                                 </a>
@@ -71,7 +71,7 @@
                         {{-- Logs --}}
                         @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1')
                             <li class="nav-item {{ request()->is('admin/histories/*') ? 'menu-open' : '' }}">
-                                <a href="#" class="nav-link {{ request()->is('admin/histories/*') ? 'active bg-success' : '' }}">
+                                <a href="#" class="nav-link {{ request()->is('admin/histories/*') ? 'active bg-pink' : '' }}">
                                     <i class="nav-icon fas fa-history"></i>
                                     <p>
                                         LOGS
@@ -82,7 +82,7 @@
                                 <ul class="nav nav-treeview">
                                     <li class="nav-item">
                                         <a href="{{ url('admin/histories/logins') }}"
-                                            class="nav-link {{ request()->is('admin/histories/logins*') ? 'active bg-success' : '' }}">
+                                            class="nav-link {{ request()->is('admin/histories/logins*') ? 'active bg-pink' : '' }}">
                                             <i class="far fa-circle nav-icon"></i>
                                             <p>LOGINS</p>
                                         </a>
@@ -90,7 +90,7 @@
 
                                     <li class="nav-item">
                                         <a href="{{ url('admin/histories/users') }}"
-                                            class="nav-link {{ request()->is('admin/histories/users*') ? 'active bg-success' : '' }}">
+                                            class="nav-link {{ request()->is('admin/histories/users*') ? 'active bg-pink' : '' }}">
                                             <i class="far fa-circle nav-icon"></i>
                                             <p>USERS</p>
                                         </a>
@@ -103,7 +103,7 @@
                     {{-- PROFILING --}}
                     @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1')
                         <li class="nav-item {{ request()->is('admin/profiling/*') ? 'menu-open' : '' }}">
-                            <a href="#" class="nav-link {{ request()->is('admin/profiling/*') ? 'active bg-success' : '' }}">
+                            <a href="#" class="nav-link {{ request()->is('admin/profiling/*') ? 'active bg-pink' : '' }}">
                                 <i class="nav-icon fas fa-users"></i>
                                 <p>
                                     MANAGE USERS
@@ -114,7 +114,7 @@
                             <ul class="nav nav-treeview">
                                 <li class="nav-item">
                                     <a href="{{ url('admin/profiling/users/active') }}"
-                                        class="nav-link {{ request()->is('admin/profiling/users*') ? 'active bg-success' : '' }}">
+                                        class="nav-link {{ request()->is('admin/profiling/users*') ? 'active bg-pink' : '' }}">
                                         <i class="far fa-circle nav-icon"></i>
                                         <p>ADMIN USERS</p>
                                     </a>

@@ -20,10 +20,3 @@
 {{-- Bootstrap 5 + AdminLTE 4 --}}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@4.0.0-rc4/dist/css/adminlte.min.css">
-
-<style>
-    .bg-pink {
-        background-color: #ee8fb2 !important;
-        color: #212529 !important;
-    }
-</style>

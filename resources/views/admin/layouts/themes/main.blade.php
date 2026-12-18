@@ -4,6 +4,7 @@
 
 <head>
     @include('admin.layouts.partials.head')
+    @include('admin.layouts.partials.styles')
     @yield('page_styles')
 </head>
 
