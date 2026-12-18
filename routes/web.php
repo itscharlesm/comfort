@@ -35,6 +35,7 @@ Route::get('logout', [LoginController::class, 'logout']);
 // ------------------------------------------------------------------------------------------------------------------------------------ //
 
 // -----------------------------------------------------ADMIN SIDE--------------------------------------------------------------------- //
+
 // ------------------------------------------------------------------------------------------------------------------------------------ //
 // HOME
 Route::get('admin/home', [AdminController::class, 'home']);
@@ -68,61 +69,6 @@ Route::get('messages/{mes_id}/image', [MessageController::class, 'image'])->name
 Route::patch('messages/{mes_id}', [MessageController::class, 'update']);
 Route::post('messages/{mes_id}/unsend', [MessageController::class, 'unsend']);
 // ------------------------------------------------------------------------------------------------------------------------------------ //
-
-// ------------------------------------------------------------------------------------------------------------------------------------ //
-// HOMEPAGE
-Route::middleware('role:SUPERADMIN,ADMIN,STAFF')->group(function () {
-    // - About
-    Route::get('admin/homepage/about', [HomepageController::class, 'about']);
-    Route::post('admin/homepage/about/update/{about_id}', [HomepageController::class, 'about_update']);
-    // - Carousel
-    Route::get('admin/homepage/carousel', [HomepageController::class, 'carousel']);
-    Route::post('admin/homepage/carousel/update/{crsl_id}', [HomepageController::class, 'carousel_update']);
-    Route::post('admin/homepage/carousel/deactivate', [HomepageController::class, 'carousel_deactivate']);
-    Route::post('admin/homepage/carousel/activate', [HomepageController::class, 'carousel_activate']);
-    // - Goals
-    Route::get('admin/homepage/goals', [HomepageController::class, 'goals']);
-    Route::post('admin/homepage/goals/update/{mis_id}', [HomepageController::class, 'goals_update']);
-    // - Mission
-    Route::get('admin/homepage/mission', [HomepageController::class, 'mission']);
-    Route::post('admin/homepage/mission/update/{mis_id}', [HomepageController::class, 'mission_update']);
-    // - Objectives
-    Route::get('admin/homepage/objectives', [HomepageController::class, 'objectives']);
-    Route::post('admin/homepage/objectives/update/{obj_id}', [HomepageController::class, 'objectives_update']);
-    // - Partners
-    Route::get('admin/homepage/partners', [HomepageController::class, 'partners']);
-    Route::post('admin/homepage/partners/add', [HomepageController::class, 'partners_add']);
-    Route::post('admin/homepage/partners/update/{obj_id}', [HomepageController::class, 'partners_update']);
-    Route::post('admin/homepage/partners/delete/{obj_id}', [HomepageController::class, 'partners_delete']);
-    // - Vision
-    Route::get('admin/homepage/vision', [HomepageController::class, 'vision']);
-    Route::post('admin/homepage/vision/update/{vis_id}', [HomepageController::class, 'vision_update']);
-});
-
-// QUESTIONS
-Route::middleware('role:SUPERADMIN,ADMIN,ATTORNEY,ATTORNEY STAFF')->group(function () {
-    // - For Approval
-    Route::get('admin/homepage/questions/for-approval', [HomepageController::class, 'questions_for_approval']);
-    Route::post('admin/homepage/questions/approve/{que_id}', [HomepageController::class, 'questions_approve']);
-    // Pending Questions
-    Route::post('admin/homepage/questions/forward-to-attorney/{que_id}', [HomepageController::class, 'questions_send_to_attorney']);
-    // - Approved
-    Route::get('admin/homepage/questions/approved', [HomepageController::class, 'questions_approved']);
-    Route::post('admin/homepage/questions/approved/edit/{que_id}', [HomepageController::class, 'questions_approved_edit']);
-    // - Archived
-    Route::post('admin/homepage/questions/archive/{que_id}', [HomepageController::class, 'questions_archive']);
-    Route::get('admin/homepage/questions/archived', [HomepageController::class, 'questions_archived']);
-    Route::post('admin/homepage/questions/activate/{que_id}', [HomepageController::class, 'questions_activate']);
-    // - Rejected
-    Route::get('admin/homepage/questions/rejected', [HomepageController::class, 'questions_rejected']);
-    Route::post('admin/homepage/questions/reject/{que_id}', [HomepageController::class, 'questions_reject']);
-});
-
-// Forwarded questions: ATTORNEY STAFF is not allowed
-Route::middleware('role:SUPERADMIN,ADMIN,ATTORNEY')->group(function () {
-    Route::get('admin/homepage/questions/forwarded', [HomepageController::class, 'questions_forwarded']);
-});
-//------------------------------------------------------------------------------------------------------------------------------------
 
 // ------------------------------------------------------------------------------------------------------------------------------------ //
 // MANAGEMENT
