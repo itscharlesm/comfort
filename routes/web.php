@@ -76,6 +76,13 @@ Route::middleware('role:SUPERADMIN,ADMIN,STAFF')->group(function () {
     Route::post('admin/management/addresses/update/{add_id}', [ManagementController::class, 'addresses_update']);
     Route::post('admin/management/addresses/delete/{add_id}', [ManagementController::class, 'addresses_delete']);
     Route::post('admin/management/addresses/restore/{add_id}', [ManagementController::class, 'addresses_restore']);
+    // - Branches
+    Route::get('management/branches/active', [ManagementController::class, 'branches_active']);
+    Route::get('management/branches/deleted', [ManagementController::class, 'branches_deleted']);
+    Route::post('management/branches/add', [ManagementController::class, 'branches_add']);
+    Route::post('management/branches/update/{branch_id}', [ManagementController::class, 'branches_update']);
+    Route::post('management/branches/delete/{branch_id}', [ManagementController::class, 'branches_delete']);
+    Route::post('management/branches/restore/{branch_id}', [ManagementController::class, 'branches_restore']);
 });
 Route::middleware('role:SUPERADMIN,ADMIN')->group(function () {
     // - Logins
