@@ -97,11 +97,23 @@
                                     </div>
                                 @else
                                     @foreach ($announcements as $announcement)
+                                        @php
+                                            // Category tag colors: GENERAL = light, THERAPIST = info, CLIENT = success
+                                            $categoryClass = match ($announcement->ann_category) {
+                                                'THERAPIST' => 'bg-info',
+                                                'CLIENT' => 'bg-success',
+                                                default => 'bg-light text-dark border',
+                                            };
+                                        @endphp
                                         <div class="card mb-3">
                                             <div class="card-header d-flex justify-content-between align-items-center">
                                                 <h5 class="card-title mb-0">
                                                     <i class="fas fa-newspaper text-primary me-1"></i>
                                                     {{ $announcement->ann_title }}
+                                                    @if ($announcement->branch_name)
+                                                        <span class="badge bg-pink ms-2">{{ $announcement->branch_name }}</span>
+                                                    @endif
+                                                    <span class="badge {{ $categoryClass }} ms-1">{{ $announcement->ann_category }}</span>
                                                 </h5>
                                                 <small class="text-muted">
                                                     <i class="fas fa-clock"></i>
@@ -222,6 +234,30 @@
                     enctype="multipart/form-data">
                     @csrf
                     <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="branch_id">Branch <span class="text-danger">*</span></label>
+                                <select class="form-select" id="branch_id" name="branch_id" required>
+                                    @foreach ($branches as $branch)
+                                        <option value="{{ $branch->branch_id }}"
+                                            {{ $branches->count() == 1 || old('branch_id') == $branch->branch_id ? 'selected' : '' }}>
+                                            {{ $branch->branch_name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="ann_category">Category <span class="text-danger">*</span></label>
+                                <select class="form-select" id="ann_category" name="ann_category" required>
+                                    @foreach (['GENERAL', 'THERAPIST', 'CLIENT'] as $category)
+                                        <option value="{{ $category }}"
+                                            {{ old('ann_category', 'GENERAL') == $category ? 'selected' : '' }}>
+                                            {{ $category }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                         <div class="mb-3">
                             <label for="ann_title">Title <span class="text-danger">*</span></label>
                             <input type="text" class="form-control text-uppercase" id="ann_title" name="ann_title"

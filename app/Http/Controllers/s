@@ -1,229 +1,129 @@
-sample:
-<button type="button" class="btn btn-primary mb-3" data-toggle="modal"
-    data-target="#batchUploadClientModal">
-    <span class="fa fa-upload"></span> Batch Upload Client
-</button>
+Route::post('admin/announcement/save', [AnnouncementController::class, 'save']);
+Route::post('admin/announcement/delete/{ann_uuid}', [AnnouncementController::class, 'delete']);
 
-<a class="btn btn-secondary mb-3" href="{{ asset('images/client_csv_format.csv') }}" download>
-    <span class="fa fa-download"></span> CSV Format
-</a>
+<?php
 
-{{-- Batch Upload Client Modal --}}
-<div class="modal fade" id="batchUploadClientModal" tabindex="-1" role="dialog"
-    aria-labelledby="batchUploadClientModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <form action="{{ url('profiling/clients/import') }}" method="POST" enctype="multipart/form-data">
-            @csrf
-            <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title text-white" id="batchUploadClientModalLabel">
-                        <span class="fa fa-upload"></span> Batch Upload Client
-                    </h5>
-                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="csv_file">CSV File <span class="text-danger">*</span></label>
-                        <input type="file" class="form-control-file" id="csv_file" name="csv_file"
-                            accept=".csv,text/csv" required>
-                        <small class="text-muted d-block mt-2">
-                            Columns: First Name, Middle Name, Last Name, Email, Mobile Number.
-                            <a href="{{ asset('images/client_csv_format.csv') }}" download>Download format</a>
-                        </small>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
-                        <span class="fa fa-close"></span> Close
-                    </button>
-                    <button type="submit" class="btn btn-primary">
-                        <span class="fa fa-upload"></span> Upload
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
+namespace App\Http\Controllers;
 
-public function clients_import(Request $request)
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Request;
+use Session;
+use Carbon\Carbon;
+use DB;
+
+class AnnouncementController extends Controller
 {
-    $sessionBranchId = session('branch_id');
+    public function save(Request $request)
+    {
+        $request->validate([
+            'ann_title' => 'required|string',
+            'ann_content' => 'required|string',
+        ]);
 
-    $request->validate([
-        'csv_file' => 'required|file|mimes:csv,txt|max:5120',
-    ]);
+        // Title and content are always stored in ALL CAPS
+        $ann_title = mb_strtoupper($request->ann_title, 'UTF-8');
+        $ann_content = mb_strtoupper($request->ann_content, 'UTF-8');
 
-    $handle = fopen($request->file('csv_file')->getRealPath(), 'r');
+        $ann_image = $request->file('ann_image');
 
-    if (!$handle) {
-        return back()->with('errorMessage', 'Unable to read the uploaded file.');
-    }
+        if (isset($ann_image)) {
+            $validator = Validator::make($request->all(), [
+                'ann_image' => 'required|image|mimes:jpeg,jpg,png|max:3072',
+            ]);
 
-    $rowNumber = 0;
-    $imported = 0;
-    $addressesCreated = 0;
-    $skipped = [];
-
-    DB::beginTransaction();
-
-    try {
-        while (($row = fgetcsv($handle)) !== false) {
-            $rowNumber++;
-
-            // Skip header row
-            if ($rowNumber === 1 && strtolower(trim($row[0] ?? '')) === 'first name') {
-                continue;
+            if ($validator->fails()) {
+                alert()->warning('Invalid image attachment', 'Attached image is either more thyan 3MB or does not conform with allowed file types.');
+                return redirect()->back()->withErrors($validator)->withInput();
             }
 
-            // Skip completely blank rows
-            if (empty(array_filter($row))) {
-                continue;
+            $file_uuid = generateuuid();
+            $extension = strtolower($ann_image->getClientOriginalExtension());
+            $fileName = $file_uuid . '.' . $extension;
+
+            // Compress the image (same approach as savePartnerImage), then store it on the public disk
+            $imageData = null;
+
+            if ($extension === 'png') {
+                $source = @imagecreatefrompng($ann_image->getPathname());
+
+                if ($source) {
+                    if (imageistruecolor($source) === false) {
+                        imagepalettetotruecolor($source);
+                    }
+
+                    // keep transparency
+                    imagealphablending($source, false);
+                    imagesavealpha($source, true);
+
+                    ob_start();
+                    imagepng($source, null, 7); // compress PNG
+                    $imageData = ob_get_clean();
+                    imagedestroy($source);
+                }
+            } else {
+                $source = @imagecreatefromjpeg($ann_image->getPathname());
+
+                if ($source) {
+                    ob_start();
+                    imagejpeg($source, null, 75); // compress JPEG
+                    $imageData = ob_get_clean();
+                    imagedestroy($source);
+                }
             }
 
-            $firstName = trim($row[0] ?? '');
-            $middleName = trim($row[1] ?? '');
-            $lastName = trim($row[2] ?? '');
-            $email = trim($row[3] ?? '');
-            $mobile = trim($row[4] ?? '');
-            $latitude = trim($row[5] ?? '');
-            $longitude = trim($row[6] ?? '');
-
-            if (!$firstName || !$lastName || !$email) {
-                $skipped[] = "Row $rowNumber: missing required field(s).";
-                continue;
+            // Fall back to the original file if compression was not possible
+            if (!$imageData) {
+                $imageData = file_get_contents($ann_image->getPathname());
             }
 
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $skipped[] = "Row $rowNumber: invalid email ($email).";
-                continue;
-            }
+            Storage::disk('public')->put('/images/announcements/' . $fileName, $imageData);
 
-            if (DB::table('users')->where('usr_email', $email)->exists()) {
-                $skipped[] = "Row $rowNumber: email already exists ($email).";
-                continue;
-            }
-
-            // Clean mobile: digits only, drop leading 0 if 11 digits, cap at 10 (same rule as the Add form)
-            $mobile = preg_replace('/\D/', '', $mobile);
-            if (strlen($mobile) == 11) {
-                $mobile = substr($mobile, 1);
-            }
-            $mobile = substr($mobile, 0, 10);
-
-            $code = '123456';
-
-            $userId = DB::table('users')->insertGetId([
-                'usr_uuid' => generateuuid(),
-                'utyp_id' => 3,
-                'usr_first_name' => strtoupper($firstName),
-                'usr_middle_name' => $middleName ? strtoupper($middleName) : null,
-                'usr_last_name' => strtoupper($lastName),
-                'usr_email' => $email,
-                'usr_mobile' => $mobile ?: null,
-                'branch_id' => $sessionBranchId == 1 ? 2 : $sessionBranchId,
-                'usr_password' => md5($code),
-                'usr_code' => $code,
-                'usr_date_created' => Carbon::now(),
-                'usr_created_by' => session('usr_id'),
-                'usr_active' => 1
-            ], 'usr_id');
-
-            // Create an address row only when BOTH latitude and longitude are present and valid
-            if ($latitude !== '' && $longitude !== '' && is_numeric($latitude) && is_numeric($longitude)) {
-                DB::table('user_addresses')->insert([
-                    'uadd_uuid' => generateuuid(),
-                    'usr_id' => $userId,
-                    'add_id' => 1,
-                    'uadd_latitude' => $latitude,
-                    'uadd_longitude' => $longitude,
-                    'uadd_active' => 1,
+            DB::table('announcements')
+                ->insert([
+                    'ann_uuid' => $file_uuid,
+                    'ann_title' => $ann_title,
+                    'ann_content' => $ann_content,
+                    'ann_image' => $fileName,
+                    'ann_date_created' => \Carbon\Carbon::now(),
+                    'ann_created_by' => session('usr_id')
                 ]);
 
-                $addressesCreated++;
-            }
+        } else {
+            DB::table('announcements')
+                ->insert([
+                    'ann_uuid' => generateuuid(),
+                    'ann_title' => $ann_title,
+                    'ann_content' => $ann_content,
+                    'ann_image' => $ann_image,
+                    'ann_date_created' => \Carbon\Carbon::now(),
+                    'ann_created_by' => session('usr_id')
+                ]);
 
-            $imported++;
         }
 
-        fclose($handle);
-        DB::commit();
-    } catch (\Exception $e) {
-        DB::rollBack();
-        fclose($handle);
-        return back()->with('errorMessage', 'Import failed: ' . $e->getMessage());
+        alert()->success('Success', 'Announcement has been successfully posted.');
+        return redirect()->action([AdminController::class, 'home']);
     }
 
-    $message = "$imported client(s) imported successfully ($addressesCreated with location).";
-    if (!empty($skipped)) {
-        $message .= ' ' . count($skipped) . ' row(s) skipped — ' . implode(' | ', array_slice($skipped, 0, 10));
-    }
+    public function delete($ann_uuid)
+    {
+        DB::table('announcements')
+            ->where('ann_uuid', '=', $ann_uuid)
+            ->update([
+                'ann_date_modified' => Carbon::now(),
+                'ann_modified_by' => session('usr_id'),
+                'ann_active' => '0'
+            ]);
 
-    return back()->with('successMessage', $message);
+        alert()->success('Success', 'Announcement has been successfully deleted.');
+        return redirect()->action([AdminController::class, 'home']);
+    }
 }
-
-my code:
-public function users_add(Request $request)
-{
-    $request->validate([
-        'usr_first_name' => 'required|string|max:255',
-        'usr_middle_name' => 'nullable|string|max:255',
-        'usr_last_name' => 'required|string|max:255',
-        'usr_email' => 'required|email|max:255|unique:users,usr_email',
-        'usr_mobile' => 'nullable|string|max:20',
-
-        // address validation
-        'street' => 'nullable|string|max:255',
-        'region' => 'nullable|string|max:100',
-        'province' => 'nullable|string|max:100',
-        'municipality' => 'nullable|string|max:100',
-        'barangay' => 'nullable|string|max:100',
-    ]);
-
-    $code = '123456';
-
-    DB::beginTransaction();
-
-    // Insert user
-    $usr_id = DB::table('users')->insertGetId([
-        'usr_uuid' => generateuuid(),
-        'utyp_id' => 1,
-        'usr_first_name' => strtoupper($request->usr_first_name),
-        'usr_middle_name' => $request->usr_middle_name ? strtoupper($request->usr_middle_name) : null,
-        'usr_last_name' => strtoupper($request->usr_last_name),
-        'usr_email' => $request->usr_email,
-        'usr_mobile' => $request->usr_mobile ?: null,
-        'usr_password' => md5($code),
-        'usr_code' => $code,
-        'usr_date_created' => Carbon::now(),
-        'usr_created_by' => session('usr_id'),
-        'usr_active' => 1
-    ]);
-
-    // Insert address (if any field is filled)
-    if ($request->street || $request->barangay || $request->municipality || $request->province || $request->region) {
-        DB::table('user_addresses')->insert([
-            'uadd_uuid' => generateuuid(),
-            'usr_id' => $usr_id,
-            'add_id' => 1,
-            'uadd_street' => normalizeAddressStreet($request->street),
-            'uadd_barangay' => strtoupper($request->barangay),
-            'uadd_city' => strtoupper($request->municipality),
-            'uadd_province' => strtoupper($request->province),
-            'uadd_region' => strtoupper($request->region),
-            'uadd_active' => 1,
-        ]);
-    }
-
-    DB::commit();
-
-    return back()->with('successMessage', 'The user has been created and the password has been set to 123456.');
-}
-
-Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add']);
 
 @extends('admin.layouts.themes.main')
+
+@section('title', 'Home')
 
 @section('content')
     {{-- Content Header --}}
@@ -231,15 +131,11 @@ Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add
         <div class="container-fluid">
             <div class="row">
                 <div class="col-sm-6">
-                    <h3 class="mb-0">Users</h3>
+                    <h3 class="mb-0">Home</h3>
                 </div>
                 <div class="col-sm-6">
                     <ol class="breadcrumb float-sm-end">
-                        <li class="breadcrumb-item">
-                            <a href="{{ url('admin/home') }}">Home</a>
-                        </li>
-                        <li class="breadcrumb-item">Profiling</li>
-                        <li class="breadcrumb-item active">Users</li>
+                        <li class="breadcrumb-item active"><a href="{{ url('admin/home') }}">Home</a></li>
                     </ol>
                 </div>
             </div>
@@ -248,488 +144,267 @@ Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add
 
     {{-- Main Content --}}
     <div class="app-content">
-        @include('admin.layouts.partials.onclick')
-        @include('admin.layouts.partials.alerts')
-        @include('admin.layouts.partials.modal_style')
         <div class="container-fluid">
-            <div class="card">
-                <div class="card-body overflow-auto">
-                    <div class="row">
-                        <div class="col-md-12">
-                            @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('MANAGER') == '1' || session('PROFILING OFFICER') == '1')
-                                <a class="btn btn-danger mb-3" href="{{ url('admin/profiling/users/deleted') }}">
-                                    <span class="fa fa-archive"></span> Deleted Users
-                                </a>
 
-                                <button type="button" class="btn btn-success mb-3" data-bs-toggle="modal"
-                                    data-bs-target="#addUserModal">
-                                    <span class="fa fa-plus"></span> Add User
-                                </button>
-                            @endif
-                        </div>
-                    </div>
+            @include('admin.layouts.partials.onclick')
 
-                    <div class="row">
-                        <!-- Table Column -->
-                        <div class="col-lg-9 col-md-7">
-                            <form method="GET" action="{{ url('admin/profiling/users/active') }}" class="mb-3">
-                                <div class="input-group">
-                                    <input type="text" name="search" id="searchInput" class="form-control"
-                                        placeholder="Search users..." value="{{ request('search') }}">
-                                    <button type="submit" class="btn btn-primary">
-                                        <span class="fa fa-search"></span> Search
-                                    </button>
+            @php
+                // Roles that can see announcements (EASY TO UPDATE)
+                $announcementRoles = ['SUPERADMIN', 'ADMIN', 'STAFF'];
+
+                // Check access
+                $canViewAnnouncements = false;
+                foreach ($announcementRoles as $role) {
+                    if (session($role) == '1') {
+                        $canViewAnnouncements = true;
+                        break;
+                    }
+                }
+
+                // Roles that can see the Recent Users panel (EASY TO UPDATE)
+                $recentUsersRoles = ['SUPERADMIN', 'ADMIN', 'STAFF'];
+
+                $canViewRecentUsers = false;
+                foreach ($recentUsersRoles as $role) {
+                    if (session($role) == '1') {
+                        $canViewRecentUsers = true;
+                        break;
+                    }
+                }
+            @endphp
+
+            <ul class="nav nav-tabs" role="tablist">
+                @if ($canViewAnnouncements)
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link active" id="announcements-tab" data-bs-toggle="tab" href="#announcements-content"
+                            role="tab">
+                            Announcements
+                        </a>
+                    </li>
+                @endif
+            </ul>
+
+            <div class="tab-content">
+
+                {{-- Announcements --}}
+                @if ($canViewAnnouncements)
+                    <div class="tab-pane fade show active" id="announcements-content" role="tabpanel">
+                        <div class="row mt-3">
+
+                            {{-- Announcements list --}}
+                            <div class="{{ $canViewRecentUsers ? 'col-md-8' : 'col-md-12' }}">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h5 class="mb-0">
+                                        <span class="badge bg-pink">
+                                            <i class="fa fa-bullhorn"></i> Announcements
+                                        </span>
+                                    </h5>
+                                    @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('STAFF') == '1')
+                                        <a class="btn btn-pink" href="javascript:void(0)" data-bs-toggle="modal"
+                                            data-bs-target="#newAnnouncementModal">
+                                            <i class="fa fa-comment"></i> Compose
+                                        </a>
+                                    @endif
                                 </div>
-                            </form>
 
-                            <table id="profilingTable" class="table table-hover table-bordered table-sm">
-                                <thead>
-                                    <tr>
-                                        <th class="align-middle text-center">Name</th>
-                                        <th class="align-middle text-center" width="130px">Role(s)</th>
-                                        <th class="align-middle text-center" width="110px">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($users as $user)
-                                        <tr>
-                                            <td class="align-middle text-start">
-                                                {{ $user->usr_last_name }}, {{ $user->usr_first_name }}
-                                                {{ $user->usr_middle_name }}
-                                                <br />
-                                                <small>{{ $user->usr_email }}</small>
-                                                <br />
-                                                <em><small>Last login: {{ getLastLogin($user->usr_id) }}</small></em>
-                                            </td>
-                                            <td class="align-middle text-center">
-                                                @if (!empty($user->roles))
-                                                    @foreach (explode(', ', $user->roles) as $role)
-                                                        <span class="badge bg-success">{{ $role }}</span>
-                                                    @endforeach
-                                                @else
-                                                    <span class="badge bg-danger">No Role Assigned</span>
-                                                @endif
-                                            </td>
-                                            <td class="align-middle text-center">
-                                                <a class="btn btn-warning btn-sm mb-1" href="javascript:void(0)"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#updateRoleModal-{{ $user->usr_id }}">
-                                                    <span class="fa fa-edit"></span>
-                                                </a>
-                                                <a class="btn btn-info btn-sm mb-1" href="javascript:void(0)"
-                                                    data-bs-toggle="modal" data-bs-target="#resetModal-{{ $user->usr_id }}">
-                                                    <span class="fa fa-key"></span>
-                                                </a>
-                                                @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1')
-                                                    <a class="btn btn-danger btn-sm mb-1" href="javascript:void(0)"
-                                                        data-bs-toggle="modal" data-bs-target="#deleteModal-{{ $user->usr_id }}">
-                                                        <span class="fa fa-trash"></span>
+                                @if ($announcements->count() == 0)
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h5 class="card-title mb-0">
+                                                <i class="fas fa-newspaper text-primary me-1"></i> Announcement
+                                            </h5>
+                                        </div>
+                                        <div class="card-body">
+                                            <p class="mb-0">No announcement yet!</p>
+                                        </div>
+                                    </div>
+                                @else
+                                    @foreach ($announcements as $announcement)
+                                        <div class="card mb-3">
+                                            <div class="card-header d-flex justify-content-between align-items-center">
+                                                <h5 class="card-title mb-0">
+                                                    <i class="fas fa-newspaper text-primary me-1"></i>
+                                                    {{ $announcement->ann_title }}
+                                                </h5>
+                                                <small class="text-muted">
+                                                    <i class="fas fa-clock"></i>
+                                                    {{ \Carbon\Carbon::parse($announcement->ann_date_created)->diffForHumans() }}
+                                                </small>
+                                            </div>
+                                            <div class="card-body">
+                                                @if ($announcement->ann_image != '')
+                                                    <a href="{{ asset('images/announcements/' . $announcement->ann_image) }}">
+                                                        <img src="{{ asset('images/announcements/' . $announcement->ann_image) }}" alt=""
+                                                            class="img-fluid rounded mb-2">
                                                     </a>
                                                 @endif
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <!-- Role Info Column -->
-                        <div class="col-lg-3 col-md-5">
-                            <div class="card">
-                                <div class="card-header bg-light">
-                                    <strong><i class="fa fa-info-circle"></i> Role Information</strong>
-                                </div>
-                                <div class="card-body overflow-auto">
-                                    @foreach ($roles as $role)
-                                        <div class="mb-3">
-                                            <h6 class="text-dark mb-1">
-                                                <i class="fa fa-user-tag"></i> {{ $role->rol_name }}
-                                            </h6>
-                                            <p class="text-muted small mb-0">
-                                                {{ $role->rol_description ?? 'No description available' }}
-                                            </p>
-                                            <hr>
+                                                <p class="mb-0">{{ $announcement->ann_content }}</p>
+                                            </div>
+                                            @php
+                                                // Only SUPERADMIN, ADMIN and STAFF can delete announcements.
+                                                $canDeleteAnnouncement =
+                                                    session('SUPERADMIN') == '1' ||
+                                                    session('ADMIN') == '1' ||
+                                                    session('STAFF') == '1';
+                                            @endphp
+                                            @if ($canDeleteAnnouncement)
+                                                <div class="card-footer">
+                                                    <a class="btn btn-danger btn-sm" href="javascript:void(0)" data-bs-toggle="modal"
+                                                        data-bs-target="#deleteModal-{{ $announcement->ann_uuid }}">
+                                                        <i class="fa fa-trash"></i> Delete
+                                                    </a>
+                                                </div>
+                                            @endif
                                         </div>
                                     @endforeach
-                                </div>
+                                @endif
                             </div>
+
+                            @if ($canViewRecentUsers)
+                                {{-- Recent users --}}
+                                <div class="col-md-4">
+                                    <div class="card">
+                                        <div class="card-header bg-pink">
+                                            <h5 class="card-title mb-0">
+                                                <i class="fas fa-history"></i> Recent Users
+                                            </h5>
+                                        </div>
+                                        <ul class="list-group list-group-flush">
+                                            @foreach ($logins as $login)
+                                                <li class="list-group-item d-flex align-items-center">
+                                                    <img class="rounded-circle me-3" src="{{ asset(getAvatar($login->usr_id)) }}"
+                                                        alt="user image" style="width:50px; height:50px; object-fit:cover;">
+                                                    <div>
+                                                        <div class="fw-semibold">
+                                                            {{ $login->usr_last_name }}, {{ $login->usr_first_name }}
+                                                        </div>
+                                                        <small class="text-muted">
+                                                            {{ \Carbon\Carbon::parse($login->log_date_max)->diffForHumans() }}
+                                                        </small>
+                                                    </div>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                </div>
+                            @endif
+
                         </div>
                     </div>
-                </div>
+                @endif
+
             </div>
         </div>
     </div>
 
-    {{-- Add User Modal --}}
-    <div class="modal fade" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <form action="{{ url('admin/profiling/users/add') }}" method="POST">
-                    @csrf
-                    {{-- Hidden fields (filled by the location dropdowns) --}}
-                    <input type="hidden" name="region" id="add_hidden_region" value="">
-                    <input type="hidden" name="province" id="add_hidden_province" value="">
-                    <input type="hidden" name="municipality" id="add_hidden_municipality" value="">
-                    <input type="hidden" name="barangay" id="add_hidden_barangay" value="">
-
-                    <div class="modal-header bg-success text-white">
-                        <h5 class="modal-title text-white" id="addUserModalLabel">
-                            <span class="fa fa-plus text-white"></span> Add User
-                        </h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                            aria-label="Close"></button>
-                    </div>
-
-                    <div class="modal-body">
-                        <div class="row">
-                            {{-- First Name --}}
-                            <div class="col-md-4 mb-3">
-                                <label for="add_first_name">First Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="add_first_name" name="usr_first_name"
-                                    placeholder="First Name" required>
-                            </div>
-
-                            {{-- Middle Name --}}
-                            <div class="col-md-4 mb-3">
-                                <label for="add_middle_name">Middle Name</label>
-                                <input type="text" class="form-control" id="add_middle_name" name="usr_middle_name"
-                                    placeholder="Middle Name">
-                            </div>
-
-                            {{-- Last Name --}}
-                            <div class="col-md-4 mb-3">
-                                <label for="add_last_name">Last Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="add_last_name" name="usr_last_name"
-                                    placeholder="Last Name" required>
-                            </div>
-
-                            {{-- Email --}}
-                            <div class="col-md-6 mb-3">
-                                <label for="add_email">Email <span class="text-danger">*</span></label>
-                                <input type="email" class="form-control" id="add_email" name="usr_email" placeholder="Email"
-                                    required>
-                            </div>
-
-                            {{-- Mobile --}}
-                            <div class="col-md-6 mb-3">
-                                <label for="add_mobile">
-                                    Mobile Number
-                                    <small class="text-muted">(9123456789)</small>
-                                </label>
-                                <input type="number" class="form-control" id="add_mobile" name="usr_mobile"
-                                    placeholder="Mobile Number" oninput="this.value=this.value.slice(0,10)">
-                            </div>
-
-                            {{-- Street --}}
-                            <div class="col-md-12 mb-3">
-                                <label for="add_street">Street</label>
-                                <input type="text" class="form-control" id="add_street" name="street"
-                                    placeholder="Street / House No. / Bldg.">
-                            </div>
-
-                            {{-- Region --}}
-                            <div class="col-md-3 mb-3">
-                                <label for="add_region">Region</label>
-                                <select id="add_region" class="form-select">
-                                    <option value="">-- SELECT REGION --</option>
-                                    @foreach ($regions as $r)
-                                        <option value="{{ $r->reg_id }}" data-name="{{ $r->reg_name }}">
-                                            {{ $r->reg_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            {{-- Province --}}
-                            <div class="col-md-3 mb-3">
-                                <label for="add_province">Province</label>
-                                <select id="add_province" class="form-select" disabled>
-                                    <option value="">-- SELECT PROVINCE --</option>
-                                </select>
-                            </div>
-
-                            {{-- Municipality --}}
-                            <div class="col-md-3 mb-3">
-                                <label for="add_municipality">City/Municipality</label>
-                                <select id="add_municipality" class="form-select" disabled>
-                                    <option value="">-- SELECT MUNICIPALITY --</option>
-                                </select>
-                            </div>
-
-                            {{-- Barangay --}}
-                            <div class="col-md-3 mb-3">
-                                <label for="add_barangay">Barangay</label>
-                                <select id="add_barangay" class="form-select" disabled>
-                                    <option value="">-- SELECT BARANGAY --</option>
-                                </select>
-                            </div>
+    {{-- Delete Confirmation Modals (kept outside the cards so they stack correctly) --}}
+    @if ($canViewAnnouncements)
+        @foreach ($announcements as $announcement)
+            <div class="modal fade" id="deleteModal-{{ $announcement->ann_uuid }}" tabindex="-1"
+                aria-labelledby="deleteModalLabel-{{ $announcement->ann_uuid }}" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title text-white" id="deleteModalLabel-{{ $announcement->ann_uuid }}">
+                                <i class="fa fa-exclamation-triangle"></i> Confirm Delete
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                                aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            Are you sure you want to delete the announcement:
+                            <strong>{{ $announcement->ann_title }}</strong>?
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <form
+                                action="{{ url('admin/announcement/delete', [$announcement->ann_uuid]) }}"
+                                method="POST" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-danger">
+                                    <span class="fa fa-trash"></span> Yes, Delete
+                                </button>
+                            </form>
                         </div>
                     </div>
+                </div>
+            </div>
+        @endforeach
+    @endif
 
+    {{-- New Announcement Modal --}}
+    <div class="modal fade" id="newAnnouncementModal" tabindex="-1" aria-labelledby="newAnnouncementModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title" id="newAnnouncementModalLabel">Create New Announcement</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form action="{{ url('admin/announcement/save') }}" method="POST"
+                    enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="ann_title">Title <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control text-uppercase" id="ann_title" name="ann_title"
+                                placeholder="Title" required />
+                        </div>
+                        <div class="mb-3">
+                            <label for="ann_content">Message Content <span class="text-danger">*</span></label>
+                            <textarea class="form-control text-uppercase" id="ann_content" name="ann_content" rows="4" required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="ann_image">Image</label>
+                            <input type="file" class="form-control" id="ann_image" name="ann_image"
+                                accept=".jpeg, .jpg, .png" />
+                            <small class="form-text text-muted">
+                                Please upload a valid image file in jpg or png format. Size of image should not be more
+                                than 3MB.
+                            </small>
+                        </div>
+                    </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                            <span class="fa fa-close"></span> Close
-                        </button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><span class="fa fa-close"></span> Close</button>
                         <button type="submit" class="btn btn-success">
-                            <span class="fa fa-save"></span> Save User
+                            <span class="fa fa-save"></span> Save
                         </button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
-
-    @foreach ($users as $user)
-        {{-- Update User Modal --}}
-        <div class="modal fade" id="updateRoleModal-{{ $user->usr_id }}" tabindex="-1"
-            aria-labelledby="updateRoleModalLabel-{{ $user->usr_id }}" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form action="{{ url('admin/profiling/users/update/user', $user->usr_id) }}" method="POST">
-                        @csrf
-                        <div class="modal-header bg-warning">
-                            <h5 class="modal-title" id="updateRoleModalLabel-{{ $user->usr_id }}">
-                                Update User
-                            </h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="mb-3">
-                                <label>Name</label>
-                                <div class="form-control-plaintext">
-                                    {{ $user->usr_first_name }} {{ $user->usr_last_name }}
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="roles-{{ $user->usr_id }}">Roles <span class="text-danger">*</span></label>
-                                <select class="select3 w-100" id="roles-{{ $user->usr_id }}" multiple="multiple"
-                                    data-placeholder="Select Role(s)" name="roles[]">
-                                    @foreach ($roles as $role)
-                                        <option value="{{ $role->rol_id }}" @if (isset($user->roles) && in_array($role->rol_name, explode(', ', $user->roles))) selected @endif>
-                                            {{ $role->rol_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                                <span class="fa fa-close"></span> Close
-                            </button>
-                            <button type="submit" class="btn btn-warning">
-                                <span class="fa fa-save"></span> Update
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        {{-- Reset Password Modal --}}
-        <div class="modal fade" id="resetModal-{{ $user->usr_id }}" tabindex="-1"
-            aria-labelledby="resetModalLabel-{{ $user->usr_id }}" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form method="POST"
-                        action="{{ action('App\Http\Controllers\ProfilingController@users_reset_password', [$user->usr_id]) }}">
-                        @csrf
-                        <div class="modal-header bg-info">
-                            <h5 class="modal-title" id="resetModalLabel-{{ $user->usr_id }}">
-                                Please Confirm
-                            </h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <p>Are you sure you want to RESET this user's password to
-                                <strong>123456</strong>?
-                            </p>
-                            <small>{{ $user->usr_first_name }}
-                                {{ $user->usr_last_name }}<br>{{ $user->usr_email }}</small>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                                <span class="fa fa-close"></span> Close
-                            </button>
-                            <button type="submit" class="btn btn-info">
-                                <span class="fa fa-refresh"></span> Confirm Reset
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        {{-- Delete Modal --}}
-        <div class="modal fade" id="deleteModal-{{ $user->usr_id }}" tabindex="-1"
-            aria-labelledby="deleteModalLabel-{{ $user->usr_id }}" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form method="POST"
-                        action="{{ action('App\Http\Controllers\ProfilingController@users_delete', [$user->usr_id]) }}">
-                        @csrf
-                        <div class="modal-header bg-danger text-white">
-                            <h5 class="modal-title text-white" id="deleteModalLabel-{{ $user->usr_id }}">
-                                Please Confirm
-                            </h5>
-                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                                aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <p>Are you sure you want to <strong>DELETE</strong> user
-                                <strong>{{ $user->usr_first_name }}
-                                    {{ $user->usr_last_name }}</strong>?
-                            </p>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                                <span class="fa fa-close"></span> Close
-                            </button>
-                            <button type="submit" class="btn btn-danger">
-                                <span class="fa fa-trash"></span> Confirm Delete
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    @endforeach
 @endsection
 
-@section('page_scripts')
-    {{-- Dynamic Search While Typing --}}
-    <script>
-        document.getElementById("searchInput").addEventListener("keyup", function () {
-            let value = this.value.toLowerCase();
+Route::get('admin/home', [AdminController::class, 'home']);
+public function home()
+{
+    $logins = DB::table('user_login_logs')
+        ->select('users.usr_last_name', 'users.usr_first_name', 'users.usr_image_path', 'user_login_logs.*', DB::raw('max(user_login_logs.log_date) as log_date_max'))
+        ->join('users', 'users.usr_id', 'user_login_logs.usr_id')
+        ->orderBy('log_date_max', 'desc')
+        ->groupby('user_login_logs.usr_id')
+        ->limit(3)
+        ->get();
 
-            // Select all tables with ID containing "Table"
-            let tables = document.querySelectorAll('table[id*="Table"]');
+    $announcements = DB::table('announcements')
+        ->join('users', 'users.usr_id', 'announcements.ann_created_by')
+        ->where('ann_active', '=', '1')
+        ->orderBy('ann_date_created', 'DESC')
+        ->limit(6)
+        ->get();
 
-            tables.forEach(function (table) {
-                let rows = table.querySelectorAll("tbody tr");
+    return view('admin.home.main', compact('logins', 'announcements'));
+}
 
-                rows.forEach(function (row) {
-                    let text = row.innerText.toLowerCase();
-                    row.style.display = text.includes(value) ? "" : "none";
-                });
-            });
-        });
-    </script>
+can you add branch_id and ann_category
 
-    {{-- Location dropdowns (Add User) --}}
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const addRegionSel = document.getElementById('add_region');
-            const addProvSel = document.getElementById('add_province');
-            const addMuniSel = document.getElementById('add_municipality');
-            const addBrgySel = document.getElementById('add_barangay');
+announcements.ann_category (GENERAL, THERAPIST, CLIENT)
 
-            const addHiddenRegion = document.getElementById('add_hidden_region');
-            const addHiddenProv = document.getElementById('add_hidden_province');
-            const addHiddenMuni = document.getElementById('add_hidden_municipality');
-            const addHiddenBrgy = document.getElementById('add_hidden_barangay');
+branches.branch_id = announcements.branch_id where branches.branch_active = 1 value is branch_id option display is branch_name
 
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-            const baseUrl = window.location.origin;
+so here's the logic if the session(branch_id = 1) it means "ALL", so it means in the branches drop down, he can see all branch_id branch_name, but if session branch_id = 2 or what as long as it is not 1, he/she will see only his/her branch in the dropdowns
 
-            function addResetSelect(el, placeholder) {
-                el.innerHTML = `<option value="">${placeholder}</option>`;
-                el.disabled = true;
-            }
+then in Home, same logic they will see only their announcement if branch_id is not 1
 
-            async function addLoadOptions(el, endpoint, textKey, valueKey, placeholder) {
-                el.innerHTML = '<option value="">Loading...</option>';
-                try {
-                    const response = await fetch(`${baseUrl}${endpoint}`, {
-                        method: 'GET',
-                        credentials: 'same-origin',
-                        headers: {
-                            'X-CSRF-TOKEN': csrfToken,
-                            'Accept': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    });
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                    const data = await response.json();
-                    el.innerHTML = `<option value="">${placeholder}</option>`;
-                    if (data && data.length > 0) {
-                        data.forEach(item => {
-                            el.insertAdjacentHTML('beforeend',
-                                `<option value="${item[valueKey]}" data-name="${item[textKey]}">${item[textKey]}</option>`
-                            );
-                        });
-                        el.disabled = false;
-                    } else {
-                        el.innerHTML = `<option value="">No options available</option>`;
-                    }
-                } catch (err) {
-                    console.error(`Error loading ${el.id}:`, err);
-                    el.innerHTML = `<option value="">Error loading data</option>`;
-                }
-            }
-
-            addRegionSel.addEventListener('change', function () {
-                const regionId = this.value;
-                addHiddenRegion.value = this.options[this.selectedIndex]?.getAttribute('data-name') || '';
-
-                addResetSelect(addProvSel, '-- SELECT PROVINCE --');
-                addResetSelect(addMuniSel, '-- SELECT MUNICIPALITY --');
-                addResetSelect(addBrgySel, '-- SELECT BARANGAY --');
-                addHiddenProv.value = '';
-                addHiddenMuni.value = '';
-                addHiddenBrgy.value = '';
-
-                if (regionId) {
-                    addLoadOptions(addProvSel, `/locations/${regionId}/provinces`, 'prov_name', 'prov_id',
-                        '-- SELECT PROVINCE --');
-                }
-            });
-
-            addProvSel.addEventListener('change', function () {
-                const provId = this.value;
-                addHiddenProv.value = this.options[this.selectedIndex]?.getAttribute('data-name') || '';
-
-                addResetSelect(addMuniSel, '-- SELECT MUNICIPALITY --');
-                addResetSelect(addBrgySel, '-- SELECT BARANGAY --');
-                addHiddenMuni.value = '';
-                addHiddenBrgy.value = '';
-
-                if (provId) {
-                    addLoadOptions(addMuniSel, `/locations/${provId}/municipalities`, 'mun_name', 'mun_id',
-                        '-- SELECT MUNICIPALITY --');
-                }
-            });
-
-            addMuniSel.addEventListener('change', function () {
-                const muniId = this.value;
-                addHiddenMuni.value = this.options[this.selectedIndex]?.getAttribute('data-name') || '';
-
-                addResetSelect(addBrgySel, '-- SELECT BARANGAY --');
-                addHiddenBrgy.value = '';
-
-                if (muniId) {
-                    addLoadOptions(addBrgySel, `/locations/${muniId}/barangays`, 'brg_name', 'brg_id',
-                        '-- SELECT BARANGAY --');
-                }
-            });
-
-            addBrgySel.addEventListener('change', function () {
-                addHiddenBrgy.value = this.options[this.selectedIndex]?.getAttribute('data-name') || '';
-            });
-
-            // Reset modal fields on close
-            document.getElementById('addUserModal').addEventListener('hidden.bs.modal', function () {
-                this.querySelector('form').reset();
-                addResetSelect(addProvSel, '-- SELECT PROVINCE --');
-                addResetSelect(addMuniSel, '-- SELECT MUNICIPALITY --');
-                addResetSelect(addBrgySel, '-- SELECT BARANGAY --');
-                addHiddenRegion.value = '';
-                addHiddenProv.value = '';
-                addHiddenMuni.value = '';
-                addHiddenBrgy.value = '';
-            });
-        });
-    </script>
-@endsection
-
-Route::post('admin/profiling/users/import', [ProfilingController::class, 'users_import']);
+add tagging use the bg_pink for the branch for ann_category and branch_name in display in Home then in ann_cateogry (GENERAL is light, THERAPIST is info, CLIENT is success)
