@@ -105,6 +105,8 @@ class UserController extends Controller
             'province' => 'nullable|string|max:100',
             'municipality' => 'nullable|string|max:100',
             'barangay' => 'nullable|string|max:100',
+            'latitude' => 'nullable|string|max:255',
+            'longitude' => 'nullable|string|max:255',
         ]);
 
         DB::table('user_addresses')->insert([
@@ -116,6 +118,8 @@ class UserController extends Controller
             'uadd_city' => strtoupper($request->municipality),
             'uadd_province' => strtoupper($request->province),
             'uadd_region' => strtoupper($request->region),
+            'uadd_latitude' => $request->latitude,
+            'uadd_longitude' => $request->longitude,
             'uadd_active' => 1,
         ]);
 
@@ -127,6 +131,8 @@ class UserController extends Controller
         $request->validate([
             'uadd_id' => 'required|integer',
             'street' => 'nullable|string|max:255',
+            'latitude' => 'nullable|string|max:255',
+            'longitude' => 'nullable|string|max:255',
         ]);
 
         $updateData = [
@@ -142,6 +148,12 @@ class UserController extends Controller
             $updateData['uadd_city'] = strtoupper($request->municipality);
         if ($request->barangay)
             $updateData['uadd_barangay'] = strtoupper($request->barangay);
+
+        // Only overwrite coordinates if the user actually repinned
+        if ($request->filled('latitude'))
+            $updateData['uadd_latitude'] = $request->latitude;
+        if ($request->filled('longitude'))
+            $updateData['uadd_longitude'] = $request->longitude;
 
         DB::table('user_addresses')
             ->where('uadd_id', $request->uadd_id)

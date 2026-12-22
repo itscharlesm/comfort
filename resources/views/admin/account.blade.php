@@ -63,28 +63,28 @@
 
                             {{-- FIRST NAME --}}
                             <div class="col-md-4 mb-3">
-                                <label>First Name<span class="text-danger edit-star d-none">*</span></label>
+                                <label>First Name <span class="text-danger edit-star d-none">*</span></label>
                                 <input type="text" name="usr_first_name" class="form-control editable"
                                     value="{{ $user->usr_first_name }}" readonly>
                             </div>
 
                             {{-- MIDDLE NAME --}}
                             <div class="col-md-4 mb-3">
-                                <label>Middle Name</label>
+                                <label>Middle Name <span class="text-danger edit-star d-none">*</span></label>
                                 <input type="text" name="usr_middle_name" class="form-control editable"
                                     value="{{ $user->usr_middle_name }}" readonly>
                             </div>
 
                             {{-- LAST NAME --}}
                             <div class="col-md-4 mb-3">
-                                <label>Last Name<span class="text-danger edit-star d-none">*</span></label>
+                                <label>Last Name <span class="text-danger edit-star d-none">*</span></label>
                                 <input type="text" name="usr_last_name" class="form-control editable"
                                     value="{{ $user->usr_last_name }}" readonly>
                             </div>
 
                             {{-- BIRTHDATE --}}
                             <div class="col-md-4 mb-3">
-                                <label>Birthdate<span class="text-danger edit-star d-none">*</span></label>
+                                <label>Birthdate <span class="text-danger edit-star d-none">*</span></label>
                                 <input type="date" name="usr_birth_date" class="form-control editable"
                                     value="{{ $user->usr_birth_date }}" readonly>
                             </div>
@@ -98,7 +98,7 @@
 
                             {{-- GENDER --}}
                             <div class="col-md-4 mb-3">
-                                <label>Gender<span class="text-danger edit-star d-none">*</span></label>
+                                <label>Gender <span class="text-danger edit-star d-none">*</span></label>
                                 <select name="usr_gender" class="form-select editable" tabindex="-1"
                                     style="pointer-events:none; appearance:none; background-image:none; background-color:var(--bs-secondary-bg);">
                                     <option value="MALE" {{ $user->usr_gender === 'MALE' ? 'selected' : '' }}>MALE</option>
@@ -204,6 +204,13 @@
                                                 <p class="mb-0 small text-muted">
                                                     <i class="fas fa-globe-asia me-1"></i>
                                                     {{ $addr->uadd_region }}
+                                                </p>
+                                            @endif
+
+                                            @if ($addr->uadd_latitude && $addr->uadd_longitude)
+                                                <p class="mb-0 small">
+                                                    <i class="fas fa-map-marker-alt text-muted me-1"></i>
+                                                    {{ $addr->uadd_latitude }}, {{ $addr->uadd_longitude }}
                                                 </p>
                                             @endif
                                         </div>
@@ -333,6 +340,37 @@
                                     </div>
                                 </div>
 
+
+                                {{-- LATITUDE / LONGITUDE --}}
+                                <div class="col-md-6 mt-3 mb-3">
+                                    <label class="fw-bold">Latitude <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="edit_address_latitude_{{ $addr->uadd_id }}"
+                                        name="latitude" value="{{ $addr->uadd_latitude }}" placeholder="Latitude">
+                                </div>
+                                <div class="col-md-6 mt-3 mb-3">
+                                    <label class="fw-bold">Longitude <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="edit_address_longitude_{{ $addr->uadd_id }}"
+                                        name="longitude" value="{{ $addr->uadd_longitude }}" placeholder="Longitude">
+                                </div>
+
+                                <div class="col-md-12 mb-3">
+                                    <button type="button" class="btn btn-info btn-sm edit-address-pin-map-btn"
+                                        data-id="{{ $addr->uadd_id }}">
+                                        <span class="fa fa-map-marker-alt"></span> Pin Map
+                                    </button>
+                                    <small class="text-muted ms-2">Click the map to change this address's location</small>
+                                </div>
+
+                                <div class="col-md-12 mb-3" id="editAddressMapContainer-{{ $addr->uadd_id }}"
+                                    style="display:none;">
+                                    <div id="editAddressMap-{{ $addr->uadd_id }}"
+                                        style="width:100%;height:350px;border:1px solid #ccc;border-radius:4px;"></div>
+                                    <small class="text-muted">
+                                        <span class="fa fa-info-circle"></span>
+                                        Click anywhere on the map to repin the location. You can also drag the marker.
+                                    </small>
+                                </div>
+
                             </div>
                         </div>
 
@@ -422,6 +460,34 @@
                                     <option value="">-- SELECT BARANGAY --</option>
                                 </select>
                                 <input type="hidden" name="barangay" id="modal_add_hidden_barangay">
+                            </div>
+
+                            {{-- LATITUDE / LONGITUDE --}}
+                            <div class="col-md-6 mb-3">
+                                <label class="fw-bold">Latitude <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="add_address_latitude" name="latitude"
+                                    placeholder="Latitude">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="fw-bold">Longitude <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="add_address_longitude" name="longitude"
+                                    placeholder="Longitude">
+                            </div>
+
+                            <div class="col-md-12 mb-3">
+                                <button type="button" class="btn btn-info btn-sm" id="addAddressPinMapBtn">
+                                    <span class="fa fa-map-marker-alt"></span> Pin Map
+                                </button>
+                                <small class="text-muted ms-2">Click the map to set this address's location</small>
+                            </div>
+
+                            <div class="col-md-12 mb-3" id="addAddressMapContainer" style="display:none;">
+                                <div id="addAddressMap"
+                                    style="width:100%;height:350px;border:1px solid #ccc;border-radius:4px;"></div>
+                                <small class="text-muted">
+                                    <span class="fa fa-info-circle"></span>
+                                    Click anywhere on the map to pin the location. You can also drag the marker.
+                                </small>
                             </div>
 
                         </div>
@@ -645,6 +711,214 @@
                         });
                 })();
             @endforeach
+        });
+    </script>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    {{-- Add Address Map Logic --}}
+    <script>
+        let addAddressMap = null;
+        let addAddressMarker = null;
+        let addAddressMapInitialized = false;
+
+        document.getElementById('addAddressPinMapBtn').addEventListener('click', function() {
+            const container = document.getElementById('addAddressMapContainer');
+
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+
+                if (!addAddressMapInitialized) {
+                    initAddAddressMap();
+                } else {
+                    setTimeout(() => addAddressMap.invalidateSize(), 100);
+                }
+            } else {
+                container.style.display = 'none';
+            }
+        });
+
+        function initAddAddressMap() {
+            addAddressMapInitialized = true;
+
+            const defaultLat = 7.1907;
+            const defaultLng = 125.4553;
+
+            addAddressMap = L.map('addAddressMap').setView([defaultLat, defaultLng], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19,
+            }).addTo(addAddressMap);
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        // the modal may already be closed by the time the location arrives
+                        if (addAddressMap) {
+                            addAddressMap.setView([position.coords.latitude, position.coords.longitude], 15);
+                        }
+                    },
+                    function() {
+                        // Denied - stay on default
+                    }
+                );
+            }
+
+            // Give Leaflet a moment to size correctly since it was just unhidden
+            setTimeout(() => addAddressMap.invalidateSize(), 100);
+
+            addAddressMap.on('click', function(e) {
+                placeAddAddressMarker(e.latlng);
+            });
+        }
+
+        function placeAddAddressMarker(latlng) {
+            if (addAddressMarker) addAddressMap.removeLayer(addAddressMarker);
+
+            addAddressMarker = L.marker(latlng, { draggable: true }).addTo(addAddressMap);
+            addAddressMarker.bindPopup('📍 Address Location').openPopup();
+
+            updateAddAddressCoordinates(latlng);
+
+            addAddressMarker.on('dragend', function(event) {
+                updateAddAddressCoordinates(event.target.getLatLng());
+            });
+        }
+
+        function updateAddAddressCoordinates(latlng) {
+            document.getElementById('add_address_latitude').value = latlng.lat.toFixed(7);
+            document.getElementById('add_address_longitude').value = latlng.lng.toFixed(7);
+        }
+
+        // Reset when modal closes
+        document.getElementById('addAddressModal').addEventListener('hidden.bs.modal', function() {
+            document.getElementById('add_address_latitude').value = '';
+            document.getElementById('add_address_longitude').value = '';
+            document.getElementById('addAddressMapContainer').style.display = 'none';
+
+            if (addAddressMarker && addAddressMap) {
+                addAddressMap.removeLayer(addAddressMarker);
+                addAddressMarker = null;
+            }
+            if (addAddressMap) {
+                addAddressMap.remove();
+                addAddressMap = null;
+            }
+            addAddressMapInitialized = false;
+        });
+
+        // Manual validation on submit - required doesn't work on fields
+        // hidden inside display:none containers, so we check manually
+        document.querySelector('#addAddressModal form').addEventListener('submit', function(e) {
+            const lat = document.getElementById('add_address_latitude').value;
+            const lng = document.getElementById('add_address_longitude').value;
+
+            if (!lat || !lng) {
+                e.preventDefault();
+
+                // Open the map so the user can immediately pin their location
+                const container = document.getElementById('addAddressMapContainer');
+                container.style.display = 'block';
+
+                if (!addAddressMapInitialized) {
+                    initAddAddressMap();
+                } else {
+                    setTimeout(() => addAddressMap.invalidateSize(), 100);
+                }
+
+                alert('Please pin your address location on the map before saving.');
+            }
+        });
+    </script>
+
+    {{-- Edit Address Map Logic --}}
+    <script>
+        const editAddressMapInstances = {};
+
+        document.querySelectorAll('.edit-address-pin-map-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                const id = this.dataset.id;
+                const container = document.getElementById('editAddressMapContainer-' + id);
+
+                if (container.style.display === 'none') {
+                    container.style.display = 'block';
+
+                    if (!editAddressMapInstances[id]) {
+                        initEditAddressMap(id);
+                    } else {
+                        setTimeout(() => editAddressMapInstances[id].map.invalidateSize(), 100);
+                    }
+                } else {
+                    container.style.display = 'none';
+                }
+            });
+        });
+
+        function initEditAddressMap(id) {
+            const latInput = document.getElementById('edit_address_latitude_' + id);
+            const lngInput = document.getElementById('edit_address_longitude_' + id);
+
+            const existingLat = parseFloat(latInput.value) || 7.1907;
+            const existingLng = parseFloat(lngInput.value) || 125.4553;
+
+            const map = L.map('editAddressMap-' + id).setView([existingLat, existingLng], 15);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19,
+            }).addTo(map);
+
+            let marker = null;
+
+            // Only auto-pin if this address already has coordinates
+            if (latInput.value && lngInput.value) {
+                marker = L.marker([existingLat, existingLng], { draggable: true }).addTo(map);
+                marker.bindPopup('📍 Address Location').openPopup();
+                marker.on('dragend', function(event) {
+                    updateEditAddressCoordinates(id, event.target.getLatLng());
+                });
+            }
+
+            map.on('click', function(e) {
+                if (marker) map.removeLayer(marker);
+
+                marker = L.marker(e.latlng, { draggable: true }).addTo(map);
+                marker.bindPopup('📍 Address Location').openPopup();
+                updateEditAddressCoordinates(id, e.latlng);
+
+                marker.on('dragend', function(event) {
+                    updateEditAddressCoordinates(id, event.target.getLatLng());
+                });
+            });
+
+            editAddressMapInstances[id] = { map, marker };
+        }
+
+        function updateEditAddressCoordinates(id, latlng) {
+            document.getElementById('edit_address_latitude_' + id).value = latlng.lat.toFixed(7);
+            document.getElementById('edit_address_longitude_' + id).value = latlng.lng.toFixed(7);
+        }
+
+        document.querySelectorAll('[id^="editAddressModal-"]').forEach(function(modal) {
+            modal.addEventListener('hidden.bs.modal', function() {
+                const id = this.id.replace('editAddressModal-', '');
+                const container = document.getElementById('editAddressMapContainer-' + id);
+
+                if (container) container.style.display = 'none';
+
+                // Cancel/close should discard an unsaved pin
+                ['edit_address_latitude_', 'edit_address_longitude_'].forEach(function(prefix) {
+                    const input = document.getElementById(prefix + id);
+                    input.value = input.defaultValue;
+                });
+
+                if (editAddressMapInstances[id]) {
+                    editAddressMapInstances[id].map.remove();
+                    delete editAddressMapInstances[id];
+                }
+            });
         });
     </script>
 @endsection
