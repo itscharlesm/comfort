@@ -422,6 +422,43 @@
             box-shadow: 0 8px 18px rgba(99, 102, 241, .35);
         }
 
+        /* ---------- Verify-by toggle ---------- */
+        .kx-verify {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            padding: 5px;
+            margin-bottom: 18px;
+            border: 1px solid var(--glass-border);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, .06);
+        }
+
+        .kx-verify input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .kx-verify label {
+            margin: 0;
+            padding: 8px;
+            text-align: center;
+            font-size: .82rem;
+            color: var(--text-dim);
+            border-radius: 999px;
+            cursor: pointer;
+        }
+
+        .kx-verify input:checked+label {
+            color: #fff;
+            background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+        }
+
+        .kx-verify input:focus-visible+label {
+            outline: 2px solid #fff;
+        }
+
         .modal-backdrop.show {
             opacity: .65;
         }
@@ -520,14 +557,43 @@
                     <div class="modal-body">
                         <div class="kx-fp-icon"><span class="fa fa-key"></span></div>
                         <p class="text-center mb-4" style="color:var(--text-dim);font-size:.85rem;">
-                            Enter your registered email address or mobile number. We'll reset your password to a
-                            temporary one.
+                            Enter your name, then verify with your registered mobile number or email.
                         </p>
-                        <div class="kx-field mb-2">
-                            <input type="text" class="form-control" id="identifier" name="identifier" placeholder=" "
-                                required>
-                            <label for="identifier">Email or Mobile Number</label>
+
+                        <div class="kx-field">
+                            <input type="text" class="form-control" id="fp_first_name" name="first_name" placeholder=" "
+                                maxlength="255" autocomplete="given-name" required>
+                            <label for="fp_first_name">First Name</label>
                             <span class="fa fa-user-o kx-ico"></span>
+                        </div>
+
+                        <div class="kx-field">
+                            <input type="text" class="form-control" id="fp_last_name" name="last_name" placeholder=" "
+                                maxlength="255" autocomplete="family-name" required>
+                            <label for="fp_last_name">Last Name</label>
+                            <span class="fa fa-user-o kx-ico"></span>
+                        </div>
+
+                        <div class="kx-verify">
+                            <input type="radio" id="verify_mobile" name="verify_by" value="mobile" checked>
+                            <label for="verify_mobile"><span class="fa fa-mobile mr-1"></span> Mobile</label>
+                            <input type="radio" id="verify_email" name="verify_by" value="email">
+                            <label for="verify_email"><span class="fa fa-envelope-o mr-1"></span> Email</label>
+                        </div>
+
+                        <div class="kx-field mb-2" id="fp_mobile_wrap">
+                            <input type="tel" class="form-control" id="fp_mobile" name="mobile" placeholder=" "
+                                inputmode="numeric" pattern="9[0-9]{9}" autocomplete="tel-national"
+                                title="10 digits starting with 9, e.g. 9171234567" required>
+                            <label for="fp_mobile">Mobile (9XXXXXXXXX)</label>
+                            <span class="fa fa-mobile kx-ico"></span>
+                        </div>
+
+                        <div class="kx-field mb-2" id="fp_email_wrap" hidden>
+                            <input type="email" class="form-control" id="fp_email" name="email" placeholder=" "
+                                maxlength="255" autocomplete="email" disabled>
+                            <label for="fp_email">Registered Email</label>
+                            <span class="fa fa-envelope-o kx-ico"></span>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -559,7 +625,21 @@
             }
 
             $('#forgotPasswordModal').on('shown.bs.modal', function () {
-                document.getElementById('identifier').focus();
+                document.getElementById('fp_first_name').focus();
+            });
+
+            $('input[name="verify_by"]').on('change', function () {
+                var byMobile = this.value === 'mobile';
+
+                $('#fp_mobile_wrap').prop('hidden', !byMobile);
+                $('#fp_email_wrap').prop('hidden', byMobile);
+                $('#fp_mobile').prop({ disabled: !byMobile, required: byMobile });
+                $('#fp_email').prop({ disabled: byMobile, required: !byMobile });
+            });
+
+            // Turns 09171234567 or +63 917 123 4567 into 9171234567
+            $('#fp_mobile').on('input', function () {
+                this.value = this.value.replace(/\D/g, '').replace(/^(63|0)/, '').slice(0, 10);
             });
         })();
     </script>

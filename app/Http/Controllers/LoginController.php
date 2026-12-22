@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Carbon\Carbon;
 use DB;
 
 class LoginController extends Controller
@@ -82,6 +83,58 @@ class LoginController extends Controller
         alert()->error('Invalid Credentials', 'Invalid e-mail or password');
 
         return redirect()->back();
+    }
+
+    public function account_forgot_password(Request $request)
+    {
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'first_name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
+            'verify_by' => 'required|in:mobile,email',
+            'mobile' => 'required_if:verify_by,mobile|nullable|regex:/^9\d{9}$/',
+            'email' => 'required_if:verify_by,email|nullable|email|max:255',
+        ], [
+            'mobile.regex' => 'Mobile number must be 10 digits and start with 9 (e.g. 9171234567).',
+        ]);
+
+        if ($validator->fails()) {
+            alert()->error('Invalid Input', $validator->errors()->first());
+            return redirect()->back();
+        }
+
+        $query = DB::table('users')
+            ->where('usr_active', 1)
+            ->whereRaw('LOWER(TRIM(usr_first_name)) = ?', [mb_strtolower(trim($request->first_name))])
+            ->whereRaw('LOWER(TRIM(usr_last_name)) = ?', [mb_strtolower(trim($request->last_name))]);
+
+        if ($request->verify_by === 'mobile') {
+            $query->where('usr_mobile', trim($request->mobile));
+        } else {
+            $query->whereRaw('LOWER(TRIM(usr_email)) = ?', [mb_strtolower(trim($request->email))]);
+        }
+
+        $user = $query->first();
+
+        if (!$user) {
+            alert()->error('Account Not Found', 'We could not find an account matching those details. Please check and try again.');
+            return redirect()->back();
+        }
+
+        DB::table('users')
+            ->where('usr_id', $user->usr_id)
+            ->update([
+                'usr_password' => md5('123456'),
+                'usr_code' => '123456', // same as users_reset_password(); remove if not needed
+                'usr_date_modified' => Carbon::now(),
+                'usr_modified_by' => $user->usr_id,
+            ]);
+
+        // Stays on screen until they click OK (no auto-close timer)
+        alert()
+            ->success('Password Reset', 'Your password has been reset to 123456. Please log in and change it right away.')
+            ->persistent(true);
+
+        return redirect('/');
     }
 
     public function forgot_password(Request $request)
