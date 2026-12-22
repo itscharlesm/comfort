@@ -1,17 +1,17 @@
-@extends('layouts.themes.main')
+@extends('admin.layouts.themes.main')
 
 @section('content')
     {{-- Content Header --}}
-    <div class="content-header">
+    <div class="app-content-header">
         <div class="container-fluid">
-            <div class="row mb-2">
+            <div class="row">
                 <div class="col-sm-6">
-                    <h1 class="m-0">Branches</h1>
+                    <h3 class="mb-0">Branches</h3>
                 </div>
                 <div class="col-sm-6">
-                    <ol class="breadcrumb float-sm-right">
+                    <ol class="breadcrumb float-sm-end">
                         <li class="breadcrumb-item">
-                            <a href="{{ action('App\Http\Controllers\AdminController@home') }}">Home</a>
+                            <a href="{{ url('admin/home') }}">Home</a>
                         </li>
                         <li class="breadcrumb-item">Management</li>
                         <li class="breadcrumb-item active">Branches</li>
@@ -22,22 +22,22 @@
     </div>
 
     {{-- Main Content --}}
-    <section class="content">
-        @include('layouts.partials.onclick')
-        @include('layouts.partials.alerts')
-        @include('layouts.partials.modal_style')
+    <div class="app-content">
+        @include('admin.layouts.partials.onclick')
+        @include('admin.layouts.partials.alerts')
+        @include('admin.layouts.partials.modal_style')
         <div class="container-fluid">
             <div class="card">
                 <div class="card-body overflow-auto">
                     <div class="row">
                         <div class="col-md-12">
                             @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('MANAGER') == '1' || session('DATA OFFICER') == '1')
-                                <a class="btn btn-danger btn-md mb-3" href="{{ url('management/branches/deleted') }}">
+                                <a class="btn btn-danger btn-md mb-3" href="{{ url('admin/management/branches/deleted') }}">
                                     <span class="fa fa-archive"></span> Deleted Branches
                                 </a>
-                            
-                                <button type="button" class="btn btn-success mb-3" data-toggle="modal"
-                                    data-target="#addBranchModal">
+
+                                <button type="button" class="btn btn-success mb-3" data-bs-toggle="modal"
+                                    data-bs-target="#addBranchModal">
                                     <span class="fa fa-plus"></span> Add Branch
                                 </button>
                             @endif
@@ -46,20 +46,18 @@
 
                     <div class="row">
                         <!-- Table Column -->
-                        <div class="col-lg-12 col-md-7">
-                            <form method="GET" action="{{ url('management/branches/active') }}" class="mb-3">
+                        <div class="col-12">
+                            <form method="GET" action="{{ url('admin/management/branches/active') }}" class="mb-3">
                                 <div class="input-group">
                                     <input type="text" name="search" id="searchInput" class="form-control"
                                         placeholder="Search branches..." value="{{ request('search') }}">
-                                    <div class="input-group-append">
-                                        <button type="submit" class="btn btn-primary">
-                                            <span class="fa fa-search"></span> Search
-                                        </button>
-                                    </div>
+                                    <button type="submit" class="btn btn-primary">
+                                        <span class="fa fa-search"></span> Search
+                                    </button>
                                 </div>
                             </form>
 
-                            <table id="profilingTable" class="table table-hover table-bordered table-sm responsive">
+                            <table id="profilingTable" class="table table-hover table-bordered table-sm">
                                 <thead>
                                     <tr>
                                         <th style="vertical-align: middle; text-align: center">No</th>
@@ -106,15 +104,15 @@
                                             <td style="vertical-align: middle; text-align: center">
                                                 @if ($branch->branch_id != 1)
                                                     <a class="btn btn-warning btn-sm mb-1" href="javascript:void(0)"
-                                                        data-toggle="modal"
-                                                        data-target="#updateBranchModal-{{ $branch->branch_id }}">
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#updateBranchModal-{{ $branch->branch_id }}">
                                                         <span class="fa fa-edit"></span>
                                                     </a>
 
                                                     @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('MANAGER') == '1')
                                                         <a class="btn btn-danger btn-sm mb-1" href="javascript:void(0)"
-                                                            data-toggle="modal"
-                                                            data-target="#deleteModal-{{ $branch->branch_id }}">
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#deleteModal-{{ $branch->branch_id }}">
                                                             <span class="fa fa-trash"></span>
                                                         </a>
                                                     @endif
@@ -131,13 +129,13 @@
                 </div>
             </div>
         </div>
-    </section>
+    </div>
 
     {{-- Add Branch Modal --}}
     <div class="modal fade" id="addBranchModal" tabindex="-1" role="dialog" aria-labelledby="addBranchModalLabel"
         aria-hidden="true">
         <div class="modal-dialog modal-md" role="document">
-            <form action="{{ url('management/branches/add') }}" method="POST">
+            <form action="{{ url('admin/management/branches/add') }}" method="POST">
                 @csrf
 
                 <div class="modal-content">
@@ -145,9 +143,8 @@
                         <h5 class="modal-title text-white" id="addBranchModalLabel">
                             <span class="fa fa-plus text-white"></span> Add Branch
                         </h5>
-                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                            aria-label="Close"></button>
                     </div>
 
                     <div class="modal-body">
@@ -164,15 +161,15 @@
                             {{-- Latitude --}}
                             <div class="col-md-6 mb-2">
                                 <label for="add_branch_latitude">Latitude <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="add_branch_latitude"
-                                    name="branch_latitude" placeholder="Latitude" required readonly>
+                                <input type="text" class="form-control" id="add_branch_latitude" name="branch_latitude"
+                                    placeholder="Latitude" required readonly>
                             </div>
 
                             {{-- Longitude --}}
                             <div class="col-md-6 mb-2">
                                 <label for="add_branch_longitude">Longitude <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="add_branch_longitude"
-                                    name="branch_longitude" placeholder="Longitude" required readonly>
+                                <input type="text" class="form-control" id="add_branch_longitude" name="branch_longitude"
+                                    placeholder="Longitude" required readonly>
                             </div>
                         </div>
 
@@ -181,7 +178,7 @@
                                 <button type="button" class="btn btn-info btn-sm" id="pinMapBtn">
                                     <span class="fa fa-map-marker-alt"></span> Pin Map
                                 </button>
-                                <small class="text-muted ml-2">Click the map to set branch location</small>
+                                <small class="text-muted ms-2">Click the map to set branch location</small>
                             </div>
                         </div>
 
@@ -199,7 +196,7 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                             <span class="fa fa-close"></span> Close
                         </button>
                         <button type="submit" class="btn btn-success">
@@ -214,26 +211,24 @@
     @foreach ($branches as $branch)
         {{-- Update Branch Modal --}}
         <div class="modal fade" id="updateBranchModal-{{ $branch->branch_id }}" tabindex="-1" role="dialog"
-            aria-labelledby="updateBranchModalLabel" aria-hidden="true">
+            aria-labelledby="updateBranchModalLabel-{{ $branch->branch_id }}" aria-hidden="true">
             <div class="modal-dialog modal-md" role="document">
-                <form action="{{ url('management/branches/update/' . $branch->branch_id) }}" method="POST">
+                <form action="{{ url('admin/management/branches/update/' . $branch->branch_id) }}" method="POST">
                     @csrf
                     <div class="modal-content">
                         <div class="modal-header bg-warning text-black">
                             <h5 class="modal-title text-black" id="updateBranchModalLabel-{{ $branch->branch_id }}">
                                 <span class="fa fa-edit"></span> Update Branch
                             </h5>
-                            <button type="button" class="close text-black" data-dismiss="modal">
-                                <span aria-hidden="true">&times;</span>
-                            </button>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
 
                         <div class="modal-body">
                             {{-- Branch Name --}}
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label>Branch Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" name="branch_name"
-                                    value="{{ $branch->branch_name }}" required>
+                                <input type="text" class="form-control" name="branch_name" value="{{ $branch->branch_name }}"
+                                    required>
                             </div>
 
                             <div class="row">
@@ -250,8 +245,7 @@
                                     <label>Longitude <span class="text-danger">*</span></label>
                                     <input type="text" class="form-control update-branch-longitude"
                                         id="update_branch_longitude_{{ $branch->branch_id }}" name="branch_longitude"
-                                        value="{{ $branch->branch_longitude }}" placeholder="Longitude" required
-                                        readonly>
+                                        value="{{ $branch->branch_longitude }}" placeholder="Longitude" required readonly>
                                 </div>
                             </div>
 
@@ -261,7 +255,7 @@
                                         data-id="{{ $branch->branch_id }}">
                                         <span class="fa fa-map-marker-alt"></span> Pin Map
                                     </button>
-                                    <small class="text-muted ml-2">Click the map to change
+                                    <small class="text-muted ms-2">Click the map to change
                                         branch location</small>
                                 </div>
                             </div>
@@ -283,7 +277,7 @@
                         </div>
 
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                                 <span class="fa fa-close"></span> Close
                             </button>
                             <button type="submit" class="btn btn-warning">
@@ -297,19 +291,18 @@
 
         {{-- Delete Modal --}}
         <div class="modal fade" id="deleteModal-{{ $branch->branch_id }}" tabindex="-1" role="dialog"
-            aria-labelledby="exampleModalLabel" aria-hidden="true">
+            aria-labelledby="deleteModalLabel-{{ $branch->branch_id }}" aria-hidden="true">
             <div class="modal-dialog" role="document">
                 <div class="modal-content">
                     <form method="POST"
                         action="{{ action('App\Http\Controllers\ManagementController@branches_delete', [$branch->branch_id]) }}">
                         @csrf
                         <div class="modal-header bg-danger text-white">
-                            <h5 class="modal-title text-white" id="exampleModalLabel">
+                            <h5 class="modal-title text-white" id="deleteModalLabel-{{ $branch->branch_id }}">
                                 Please Confirm
                             </h5>
-                            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                                <span aria-hidden="true">&times;</span>
-                            </button>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                                aria-label="Close"></button>
                         </div>
                         <div class="modal-body">
                             <p>Are you sure you want to <strong>DELETE</strong> branch -
@@ -317,7 +310,7 @@
                             </p>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                                 <span class="fa fa-close"></span> Close
                             </button>
                             <button type="submit" class="btn btn-danger">
@@ -330,18 +323,21 @@
         </div>
     @endforeach
 
+@endsection
+
+@section('page_scripts')
     {{-- Dynamic Search While Typing --}}
     <script>
-        document.getElementById("searchInput").addEventListener("keyup", function() {
+        document.getElementById("searchInput").addEventListener("keyup", function () {
             let value = this.value.toLowerCase();
 
             // Select all tables with ID containing "Table"
             let tables = document.querySelectorAll('table[id*="Table"]');
 
-            tables.forEach(function(table) {
+            tables.forEach(function (table) {
                 let rows = table.querySelectorAll("tbody tr");
 
-                rows.forEach(function(row) {
+                rows.forEach(function (row) {
                     let text = row.innerText.toLowerCase();
                     row.style.display = text.includes(value) ? "" : "none";
                 });
@@ -349,197 +345,199 @@
         });
     </script>
 
-    {{-- Leaflet CSS (in your <head> or here) --}}
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    {{-- Leaflet CSS (in your
 
-    {{-- Leaflet JS --}}
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <head> or here) --}}
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
-    {{-- Add Branch Map Logic --}}
-    <script>
-        let branchMap = null;
-        let branchMarker = null;
-        let mapInitialized = false;
+        {{-- Leaflet JS --}}
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-        document.getElementById('pinMapBtn').addEventListener('click', function() {
-            const mapContainer = document.getElementById('mapContainer');
+        {{-- Add Branch Map Logic --}}
+        <script>
+            let branchMap = null;
+            let branchMarker = null;
+            let mapInitialized = false;
 
-            if (mapContainer.style.display === 'none') {
-                mapContainer.style.display = 'block';
-
-                if (!mapInitialized) {
-                    initBranchMap();
-                } else {
-                    // Leaflet needs a size invalidation when shown after being hidden
-                    setTimeout(() => branchMap.invalidateSize(), 100);
-                }
-            } else {
-                mapContainer.style.display = 'none';
-            }
-        });
-
-        function initBranchMap() {
-            mapInitialized = true;
-
-            const defaultLat = 7.1907;
-            const defaultLng = 125.4553;
-
-            branchMap = L.map('branchMap').setView([defaultLat, defaultLng], 13);
-
-            // OpenStreetMap tiles - free, no API key
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-                maxZoom: 19,
-            }).addTo(branchMap);
-
-            // Try to get user's current location
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(
-                    function(position) {
-                        const lat = position.coords.latitude;
-                        const lng = position.coords.longitude;
-                        branchMap.setView([lat, lng], 15);
-                    },
-                    function() {
-                        // Denied - stay on default
-                    }
-                );
-            }
-
-            // Click map to place marker
-            branchMap.on('click', function(e) {
-                placeMarker(e.latlng);
-            });
-        }
-
-        function placeMarker(latlng) {
-            if (branchMarker) {
-                branchMap.removeLayer(branchMarker);
-            }
-
-            branchMarker = L.marker(latlng, {
-                draggable: true
-            }).addTo(branchMap);
-            branchMarker.bindPopup('📍 Branch Location').openPopup();
-
-            updateCoordinates(latlng);
-
-            branchMarker.on('dragend', function(event) {
-                updateCoordinates(event.target.getLatLng());
-            });
-        }
-
-        function updateCoordinates(latlng) {
-            document.getElementById('add_branch_latitude').value = latlng.lat.toFixed(7);
-            document.getElementById('add_branch_longitude').value = latlng.lng.toFixed(7);
-        }
-
-        // Reset when modal closes
-        $('#addBranchModal').on('hidden.bs.modal', function() {
-            document.getElementById('add_branch_longitude').value = '';
-            document.getElementById('add_branch_latitude').value = '';
-            document.getElementById('mapContainer').style.display = 'none';
-
-            if (branchMarker && branchMap) {
-                branchMap.removeLayer(branchMarker);
-                branchMarker = null;
-            }
-
-            // Full reset so geolocation re-runs on next open
-            if (branchMap) {
-                branchMap.remove();
-                branchMap = null;
-            }
-
-            mapInitialized = false;
-        });
-    </script>
-
-    {{-- Update Branch Map Logic --}}
-    <script>
-        const updateMapInstances = {};
-
-        document.querySelectorAll('.update-pin-map-btn').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                const id = this.dataset.id;
-                const mapContainer = document.getElementById('updateMapContainer-' + id);
+            document.getElementById('pinMapBtn').addEventListener('click', function () {
+                const mapContainer = document.getElementById('mapContainer');
 
                 if (mapContainer.style.display === 'none') {
                     mapContainer.style.display = 'block';
 
-                    if (!updateMapInstances[id]) {
-                        initUpdateBranchMap(id);
+                    if (!mapInitialized) {
+                        initBranchMap();
                     } else {
-                        setTimeout(() => updateMapInstances[id].map.invalidateSize(), 100);
+                        // Leaflet needs a size invalidation when shown after being hidden
+                        setTimeout(() => branchMap.invalidateSize(), 100);
                     }
                 } else {
                     mapContainer.style.display = 'none';
                 }
             });
-        });
 
-        function initUpdateBranchMap(id) {
-            const latInput = document.getElementById('update_branch_latitude_' + id);
-            const lngInput = document.getElementById('update_branch_longitude_' + id);
+            function initBranchMap() {
+                mapInitialized = true;
 
-            const existingLat = parseFloat(latInput.value) || 7.1907;
-            const existingLng = parseFloat(lngInput.value) || 125.4553;
+                const defaultLat = 7.1907;
+                const defaultLng = 125.4553;
 
-            const map = L.map('updateBranchMap-' + id).setView([existingLat, existingLng], 15);
+                branchMap = L.map('branchMap').setView([defaultLat, defaultLng], 13);
 
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-                maxZoom: 19,
-            }).addTo(map);
+                // OpenStreetMap tiles - free, no API key
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    maxZoom: 19,
+                }).addTo(branchMap);
 
-            // Auto-pin existing coordinates
-            let marker = L.marker([existingLat, existingLng], {
-                draggable: true
-            }).addTo(map);
-            marker.bindPopup('📍 Branch Location').openPopup();
+                // Try to get user's current location
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        function (position) {
+                            const lat = position.coords.latitude;
+                            const lng = position.coords.longitude;
+                            branchMap.setView([lat, lng], 15);
+                        },
+                        function () {
+                            // Denied - stay on default
+                        }
+                    );
+                }
 
-            marker.on('dragend', function(event) {
-                updateUpdateCoordinates(id, event.target.getLatLng());
-            });
+                // Click map to place marker
+                branchMap.on('click', function (e) {
+                    placeMarker(e.latlng);
+                });
+            }
 
-            map.on('click', function(e) {
-                if (marker) map.removeLayer(marker);
+            function placeMarker(latlng) {
+                if (branchMarker) {
+                    branchMap.removeLayer(branchMarker);
+                }
 
-                marker = L.marker(e.latlng, {
+                branchMarker = L.marker(latlng, {
                     draggable: true
-                }).addTo(map);
-                marker.bindPopup('📍 Branch Location').openPopup();
-                updateUpdateCoordinates(id, e.latlng);
+                }).addTo(branchMap);
+                branchMarker.bindPopup('📍 Branch Location').openPopup();
 
-                marker.on('dragend', function(event) {
-                    updateUpdateCoordinates(id, event.target.getLatLng());
+                updateCoordinates(latlng);
+
+                branchMarker.on('dragend', function (event) {
+                    updateCoordinates(event.target.getLatLng());
+                });
+            }
+
+            function updateCoordinates(latlng) {
+                document.getElementById('add_branch_latitude').value = latlng.lat.toFixed(7);
+                document.getElementById('add_branch_longitude').value = latlng.lng.toFixed(7);
+            }
+
+            // Reset when modal closes
+            document.getElementById('addBranchModal').addEventListener('hidden.bs.modal', function () {
+                document.getElementById('add_branch_longitude').value = '';
+                document.getElementById('add_branch_latitude').value = '';
+                document.getElementById('mapContainer').style.display = 'none';
+
+                if (branchMarker && branchMap) {
+                    branchMap.removeLayer(branchMarker);
+                    branchMarker = null;
+                }
+
+                // Full reset so geolocation re-runs on next open
+                if (branchMap) {
+                    branchMap.remove();
+                    branchMap = null;
+                }
+
+                mapInitialized = false;
+            });
+        </script>
+
+        {{-- Update Branch Map Logic --}}
+        <script>
+            const updateMapInstances = {};
+
+            document.querySelectorAll('.update-pin-map-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const id = this.dataset.id;
+                    const mapContainer = document.getElementById('updateMapContainer-' + id);
+
+                    if (mapContainer.style.display === 'none') {
+                        mapContainer.style.display = 'block';
+
+                        if (!updateMapInstances[id]) {
+                            initUpdateBranchMap(id);
+                        } else {
+                            setTimeout(() => updateMapInstances[id].map.invalidateSize(), 100);
+                        }
+                    } else {
+                        mapContainer.style.display = 'none';
+                    }
                 });
             });
 
-            updateMapInstances[id] = {
-                map,
-                marker
-            };
-        }
+            function initUpdateBranchMap(id) {
+                const latInput = document.getElementById('update_branch_latitude_' + id);
+                const lngInput = document.getElementById('update_branch_longitude_' + id);
 
-        function updateUpdateCoordinates(id, latlng) {
-            document.getElementById('update_branch_latitude_' + id).value = latlng.lat.toFixed(7);
-            document.getElementById('update_branch_longitude_' + id).value = latlng.lng.toFixed(7);
-        }
+                const existingLat = parseFloat(latInput.value) || 7.1907;
+                const existingLng = parseFloat(lngInput.value) || 125.4553;
 
-        // Cleanup on modal close
-        document.querySelectorAll('[id^="updateBranchModal-"]').forEach(function(modal) {
-            $(modal).on('hidden.bs.modal', function() {
-                const id = this.id.replace('updateBranchModal-', '');
-                const mapContainer = document.getElementById('updateMapContainer-' + id);
+                const map = L.map('updateBranchMap-' + id).setView([existingLat, existingLng], 15);
 
-                if (mapContainer) mapContainer.style.display = 'none';
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    maxZoom: 19,
+                }).addTo(map);
 
-                if (updateMapInstances[id]) {
-                    updateMapInstances[id].map.remove();
-                    delete updateMapInstances[id];
-                }
+                // Auto-pin existing coordinates
+                let marker = L.marker([existingLat, existingLng], {
+                    draggable: true
+                }).addTo(map);
+                marker.bindPopup('📍 Branch Location').openPopup();
+
+                marker.on('dragend', function (event) {
+                    updateUpdateCoordinates(id, event.target.getLatLng());
+                });
+
+                map.on('click', function (e) {
+                    if (marker) map.removeLayer(marker);
+
+                    marker = L.marker(e.latlng, {
+                        draggable: true
+                    }).addTo(map);
+                    marker.bindPopup('📍 Branch Location').openPopup();
+                    updateUpdateCoordinates(id, e.latlng);
+
+                    marker.on('dragend', function (event) {
+                        updateUpdateCoordinates(id, event.target.getLatLng());
+                    });
+                });
+
+                updateMapInstances[id] = {
+                    map,
+                    marker
+                };
+            }
+
+            function updateUpdateCoordinates(id, latlng) {
+                document.getElementById('update_branch_latitude_' + id).value = latlng.lat.toFixed(7);
+                document.getElementById('update_branch_longitude_' + id).value = latlng.lng.toFixed(7);
+            }
+
+            // Cleanup on modal close
+            document.querySelectorAll('[id^="updateBranchModal-"]').forEach(function (modal) {
+                modal.addEventListener('hidden.bs.modal', function () {
+                    const id = this.id.replace('updateBranchModal-', '');
+                    const mapContainer = document.getElementById('updateMapContainer-' + id);
+
+                    if (mapContainer) mapContainer.style.display = 'none';
+
+                    if (updateMapInstances[id]) {
+                        updateMapInstances[id].map.remove();
+                        delete updateMapInstances[id];
+                    }
+                });
             });
-        });
-    </script>
+        </script>
 @endsection

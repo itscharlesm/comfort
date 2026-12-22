@@ -58,12 +58,19 @@
                         <li class="nav-header">MANAGEMENT</li>
 
                         @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('STAFF') == '1')
-                            {{-- Addresses --}}
                             <li class="nav-item">
+                                {{-- Addresses --}}
                                 <a href="{{ url('admin/management/addresses/active') }}"
                                     class="nav-link {{ request()->is('admin/management/addresses*') ? 'active bg-pink' : '' }}">
                                     <i class="nav-icon fas fa-map-marker-alt"></i>
                                     <p>ADDRESSES</p>
+                                </a>
+
+                                {{-- Branches --}}
+                                <a href="{{ url('admin/management/branches/active') }}"
+                                    class="nav-link {{ request()->is('admin/management/branches*') ? 'active bg-pink' : '' }}">
+                                    <i class="nav-icon fas fa-building"></i>
+                                    <p>BRANCHES</p>
                                 </a>
                             </li>
                         @endif
