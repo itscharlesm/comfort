@@ -13,7 +13,7 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label for="messageRecipients" class="messages-compose-label">
-                            To <span class="text-danger">*</span>
+                            To<span class="text-danger">*</span>
                         </label>
                         <select name="recipients[]" id="messageRecipients" class="form-select js-message-recipients"
                             multiple="multiple" required>
@@ -30,7 +30,7 @@
 
                     <div class="mb-0">
                         <label for="composeMessageContent" class="messages-compose-label">
-                            Message
+                            Message<span class="text-danger">*</span>
                         </label>
                         <div class="messages-compose-textarea-wrap">
                             <textarea name="mes_content" id="composeMessageContent"
