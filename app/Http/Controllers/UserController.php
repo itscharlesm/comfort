@@ -35,12 +35,21 @@ class UserController extends Controller
 
     public function account_update(Request $request)
     {
+        $request->validate([
+            'usr_gender' => 'nullable|in:MALE,FEMALE',
+        ]);
+
         $updateData = [
             'usr_first_name' => strtoupper($request->usr_first_name),
             'usr_middle_name' => strtoupper($request->usr_middle_name),
             'usr_last_name' => strtoupper($request->usr_last_name),
             'usr_birth_date' => $request->usr_birth_date,
         ];
+
+        // GENDER (a disabled select isn't submitted, so only update when it's sent)
+        if ($request->filled('usr_gender')) {
+            $updateData['usr_gender'] = $request->usr_gender;
+        }
 
         // AVATAR UPLOAD
         if ($request->hasFile('avatar')) {

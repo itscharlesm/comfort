@@ -1,6 +1,14 @@
 @extends('admin.layouts.themes.main')
 
 @section('content')
+    <style>
+        /* grey look for fields that are locked until Edit is clicked */
+        .editable[readonly],
+        #ageField {
+            background-color: var(--bs-secondary-bg) !important;
+        }
+    </style>
+
     {{-- Content Header --}}
     <div class="app-content-header">
         <div class="container-fluid">
@@ -55,7 +63,7 @@
 
                             {{-- FIRST NAME --}}
                             <div class="col-md-4 mb-3">
-                                <label>First Name</label>
+                                <label>First Name<span class="text-danger edit-star d-none">*</span></label>
                                 <input type="text" name="usr_first_name" class="form-control editable"
                                     value="{{ $user->usr_first_name }}" readonly>
                             </div>
@@ -69,23 +77,33 @@
 
                             {{-- LAST NAME --}}
                             <div class="col-md-4 mb-3">
-                                <label>Last Name</label>
+                                <label>Last Name<span class="text-danger edit-star d-none">*</span></label>
                                 <input type="text" name="usr_last_name" class="form-control editable"
                                     value="{{ $user->usr_last_name }}" readonly>
                             </div>
 
                             {{-- BIRTHDATE --}}
-                            <div class="col-md-6 mb-3">
-                                <label>Birthdate</label>
+                            <div class="col-md-4 mb-3">
+                                <label>Birthdate<span class="text-danger edit-star d-none">*</span></label>
                                 <input type="date" name="usr_birth_date" class="form-control editable"
                                     value="{{ $user->usr_birth_date }}" readonly>
                             </div>
 
                             {{-- AGE (AUTO COMPUTE) --}}
-                            <div class="col-md-6 mb-3">
+                            <div class="col-md-4 mb-3">
                                 <label>Age</label>
                                 <input type="text" id="ageField" class="form-control"
                                     value="{{ \Carbon\Carbon::parse($user->usr_birth_date)->age }} years old" readonly>
+                            </div>
+
+                            {{-- GENDER --}}
+                            <div class="col-md-4 mb-3">
+                                <label>Gender<span class="text-danger edit-star d-none">*</span></label>
+                                <select name="usr_gender" class="form-select editable" tabindex="-1"
+                                    style="pointer-events:none; appearance:none; background-image:none; background-color:var(--bs-secondary-bg);">
+                                    <option value="MALE" {{ $user->usr_gender === 'MALE' ? 'selected' : '' }}>MALE</option>
+                                    <option value="FEMALE" {{ $user->usr_gender === 'FEMALE' ? 'selected' : '' }}>FEMALE</option>
+                                </select>
                             </div>
 
                         </div>
@@ -437,10 +455,17 @@
 
         editBtn.addEventListener('click', () => {
             editMode = true;
-            editableFields.forEach(el => el.removeAttribute('readonly'));
+            editableFields.forEach(el => {
+                el.removeAttribute('readonly');
+                el.style.cssText = ''; // unlock the gender select (looks readonly until Edit)
+                el.tabIndex = 0;
+            });
             editBtn.classList.add('d-none');
             saveBtn.classList.remove('d-none');
             cancelBtn.classList.remove('d-none');
+
+            // show the required (*) markers
+            document.querySelectorAll('.edit-star').forEach(el => el.classList.remove('d-none'));
 
             avatarLink.removeAttribute('href');
             avatarLink.removeAttribute('download');
