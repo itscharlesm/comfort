@@ -66,6 +66,15 @@
                                     <p>ADDRESSES</p>
                                 </a>
                             </li>
+
+                            {{-- Branches --}}
+                            <li class="nav-item">
+                                <a href="{{ url('admin/management/branches/active') }}"
+                                    class="nav-link {{ request()->is('admin/management/branches*') ? 'active bg-pink' : '' }}">
+                                    <i class="nav-icon fas fa-building"></i>
+                                    <p>BRANCHES</p>
+                                </a>
+                            </li>
                         @endif
 
                         {{-- Logs --}}

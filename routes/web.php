@@ -28,7 +28,7 @@ use App\Http\Controllers\LocationController;
 Route::get('/', [MainController::class, 'login']);
 // LOGIN FUNCTIONS
 Route::post('/validate', [LoginController::class, 'validate_user']);
-Route::post('/forgot/password', [LoginController::class, 'forgot_password']);
+Route::post('/forgot/password', [LoginController::class, 'account_forgot_password']);
 Route::get('logout', [LoginController::class, 'logout']);
 // ----------------------------------------------------LOGIN PAGE---------------------------------------------------------------------- //
 
@@ -76,6 +76,13 @@ Route::middleware('role:SUPERADMIN,ADMIN,STAFF')->group(function () {
     Route::post('admin/management/addresses/update/{add_id}', [ManagementController::class, 'addresses_update']);
     Route::post('admin/management/addresses/delete/{add_id}', [ManagementController::class, 'addresses_delete']);
     Route::post('admin/management/addresses/restore/{add_id}', [ManagementController::class, 'addresses_restore']);
+    // - Branches
+    Route::get('admin/management/branches/active', [ManagementController::class, 'branches_active']);
+    Route::get('admin/management/branches/deleted', [ManagementController::class, 'branches_deleted']);
+    Route::post('admin/management/branches/add', [ManagementController::class, 'branches_add']);
+    Route::post('admin/management/branches/update/{branch_id}', [ManagementController::class, 'branches_update']);
+    Route::post('admin/management/branches/delete/{branch_id}', [ManagementController::class, 'branches_delete']);
+    Route::post('admin/management/branches/restore/{branch_id}', [ManagementController::class, 'branches_restore']);
 });
 Route::middleware('role:SUPERADMIN,ADMIN')->group(function () {
     // - Logins

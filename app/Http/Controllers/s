@@ -1,245 +1,21 @@
-sample:
-<button type="button" class="btn btn-primary mb-3" data-toggle="modal"
-    data-target="#batchUploadClientModal">
-    <span class="fa fa-upload"></span> Batch Upload Client
-</button>
-
-<a class="btn btn-secondary mb-3" href="{{ asset('images/client_csv_format.csv') }}" download>
-    <span class="fa fa-download"></span> CSV Format
-</a>
-
-{{-- Batch Upload Client Modal --}}
-<div class="modal fade" id="batchUploadClientModal" tabindex="-1" role="dialog"
-    aria-labelledby="batchUploadClientModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <form action="{{ url('profiling/clients/import') }}" method="POST" enctype="multipart/form-data">
-            @csrf
-            <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title text-white" id="batchUploadClientModalLabel">
-                        <span class="fa fa-upload"></span> Batch Upload Client
-                    </h5>
-                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="csv_file">CSV File <span class="text-danger">*</span></label>
-                        <input type="file" class="form-control-file" id="csv_file" name="csv_file"
-                            accept=".csv,text/csv" required>
-                        <small class="text-muted d-block mt-2">
-                            Columns: First Name, Middle Name, Last Name, Email, Mobile Number.
-                            <a href="{{ asset('images/client_csv_format.csv') }}" download>Download format</a>
-                        </small>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
-                        <span class="fa fa-close"></span> Close
-                    </button>
-                    <button type="submit" class="btn btn-primary">
-                        <span class="fa fa-upload"></span> Upload
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-public function clients_import(Request $request)
-{
-    $sessionBranchId = session('branch_id');
-
-    $request->validate([
-        'csv_file' => 'required|file|mimes:csv,txt|max:5120',
-    ]);
-
-    $handle = fopen($request->file('csv_file')->getRealPath(), 'r');
-
-    if (!$handle) {
-        return back()->with('errorMessage', 'Unable to read the uploaded file.');
-    }
-
-    $rowNumber = 0;
-    $imported = 0;
-    $addressesCreated = 0;
-    $skipped = [];
-
-    DB::beginTransaction();
-
-    try {
-        while (($row = fgetcsv($handle)) !== false) {
-            $rowNumber++;
-
-            // Skip header row
-            if ($rowNumber === 1 && strtolower(trim($row[0] ?? '')) === 'first name') {
-                continue;
-            }
-
-            // Skip completely blank rows
-            if (empty(array_filter($row))) {
-                continue;
-            }
-
-            $firstName = trim($row[0] ?? '');
-            $middleName = trim($row[1] ?? '');
-            $lastName = trim($row[2] ?? '');
-            $email = trim($row[3] ?? '');
-            $mobile = trim($row[4] ?? '');
-            $latitude = trim($row[5] ?? '');
-            $longitude = trim($row[6] ?? '');
-
-            if (!$firstName || !$lastName || !$email) {
-                $skipped[] = "Row $rowNumber: missing required field(s).";
-                continue;
-            }
-
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $skipped[] = "Row $rowNumber: invalid email ($email).";
-                continue;
-            }
-
-            if (DB::table('users')->where('usr_email', $email)->exists()) {
-                $skipped[] = "Row $rowNumber: email already exists ($email).";
-                continue;
-            }
-
-            // Clean mobile: digits only, drop leading 0 if 11 digits, cap at 10 (same rule as the Add form)
-            $mobile = preg_replace('/\D/', '', $mobile);
-            if (strlen($mobile) == 11) {
-                $mobile = substr($mobile, 1);
-            }
-            $mobile = substr($mobile, 0, 10);
-
-            $code = '123456';
-
-            $userId = DB::table('users')->insertGetId([
-                'usr_uuid' => generateuuid(),
-                'utyp_id' => 3,
-                'usr_first_name' => strtoupper($firstName),
-                'usr_middle_name' => $middleName ? strtoupper($middleName) : null,
-                'usr_last_name' => strtoupper($lastName),
-                'usr_email' => $email,
-                'usr_mobile' => $mobile ?: null,
-                'branch_id' => $sessionBranchId == 1 ? 2 : $sessionBranchId,
-                'usr_password' => md5($code),
-                'usr_code' => $code,
-                'usr_date_created' => Carbon::now(),
-                'usr_created_by' => session('usr_id'),
-                'usr_active' => 1
-            ], 'usr_id');
-
-            // Create an address row only when BOTH latitude and longitude are present and valid
-            if ($latitude !== '' && $longitude !== '' && is_numeric($latitude) && is_numeric($longitude)) {
-                DB::table('user_addresses')->insert([
-                    'uadd_uuid' => generateuuid(),
-                    'usr_id' => $userId,
-                    'add_id' => 1,
-                    'uadd_latitude' => $latitude,
-                    'uadd_longitude' => $longitude,
-                    'uadd_active' => 1,
-                ]);
-
-                $addressesCreated++;
-            }
-
-            $imported++;
-        }
-
-        fclose($handle);
-        DB::commit();
-    } catch (\Exception $e) {
-        DB::rollBack();
-        fclose($handle);
-        return back()->with('errorMessage', 'Import failed: ' . $e->getMessage());
-    }
-
-    $message = "$imported client(s) imported successfully ($addressesCreated with location).";
-    if (!empty($skipped)) {
-        $message .= ' ' . count($skipped) . ' row(s) skipped — ' . implode(' | ', array_slice($skipped, 0, 10));
-    }
-
-    return back()->with('successMessage', $message);
-}
-
-my code:
-public function users_add(Request $request)
-{
-    $request->validate([
-        'usr_first_name' => 'required|string|max:255',
-        'usr_middle_name' => 'nullable|string|max:255',
-        'usr_last_name' => 'required|string|max:255',
-        'usr_email' => 'required|email|max:255|unique:users,usr_email',
-        'usr_mobile' => 'nullable|string|max:20',
-
-        // address validation
-        'street' => 'nullable|string|max:255',
-        'region' => 'nullable|string|max:100',
-        'province' => 'nullable|string|max:100',
-        'municipality' => 'nullable|string|max:100',
-        'barangay' => 'nullable|string|max:100',
-    ]);
-
-    $code = '123456';
-
-    DB::beginTransaction();
-
-    // Insert user
-    $usr_id = DB::table('users')->insertGetId([
-        'usr_uuid' => generateuuid(),
-        'utyp_id' => 1,
-        'usr_first_name' => strtoupper($request->usr_first_name),
-        'usr_middle_name' => $request->usr_middle_name ? strtoupper($request->usr_middle_name) : null,
-        'usr_last_name' => strtoupper($request->usr_last_name),
-        'usr_email' => $request->usr_email,
-        'usr_mobile' => $request->usr_mobile ?: null,
-        'usr_password' => md5($code),
-        'usr_code' => $code,
-        'usr_date_created' => Carbon::now(),
-        'usr_created_by' => session('usr_id'),
-        'usr_active' => 1
-    ]);
-
-    // Insert address (if any field is filled)
-    if ($request->street || $request->barangay || $request->municipality || $request->province || $request->region) {
-        DB::table('user_addresses')->insert([
-            'uadd_uuid' => generateuuid(),
-            'usr_id' => $usr_id,
-            'add_id' => 1,
-            'uadd_street' => normalizeAddressStreet($request->street),
-            'uadd_barangay' => strtoupper($request->barangay),
-            'uadd_city' => strtoupper($request->municipality),
-            'uadd_province' => strtoupper($request->province),
-            'uadd_region' => strtoupper($request->region),
-            'uadd_active' => 1,
-        ]);
-    }
-
-    DB::commit();
-
-    return back()->with('successMessage', 'The user has been created and the password has been set to 123456.');
-}
-
-Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add']);
-
-@extends('admin.layouts.themes.main')
+ACTIVE:
+@extends('layouts.themes.main')
 
 @section('content')
     {{-- Content Header --}}
-    <div class="app-content-header">
+    <div class="content-header">
         <div class="container-fluid">
-            <div class="row">
+            <div class="row mb-2">
                 <div class="col-sm-6">
-                    <h3 class="mb-0">Users</h3>
+                    <h1 class="m-0">Branches</h1>
                 </div>
                 <div class="col-sm-6">
-                    <ol class="breadcrumb float-sm-end">
+                    <ol class="breadcrumb float-sm-right">
                         <li class="breadcrumb-item">
-                            <a href="{{ url('admin/home') }}">Home</a>
+                            <a href="{{ action('App\Http\Controllers\AdminController@home') }}">Home</a>
                         </li>
-                        <li class="breadcrumb-item">Profiling</li>
-                        <li class="breadcrumb-item active">Users</li>
+                        <li class="breadcrumb-item">Management</li>
+                        <li class="breadcrumb-item active">Branches</li>
                     </ol>
                 </div>
             </div>
@@ -247,23 +23,23 @@ Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add
     </div>
 
     {{-- Main Content --}}
-    <div class="app-content">
-        @include('admin.layouts.partials.onclick')
-        @include('admin.layouts.partials.alerts')
-        @include('admin.layouts.partials.modal_style')
+    <section class="content">
+        @include('layouts.partials.onclick')
+        @include('layouts.partials.alerts')
+        @include('layouts.partials.modal_style')
         <div class="container-fluid">
             <div class="card">
                 <div class="card-body overflow-auto">
                     <div class="row">
                         <div class="col-md-12">
-                            @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('MANAGER') == '1' || session('PROFILING OFFICER') == '1')
-                                <a class="btn btn-danger mb-3" href="{{ url('admin/profiling/users/deleted') }}">
-                                    <span class="fa fa-archive"></span> Deleted Users
+                            @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('MANAGER') == '1' || session('DATA OFFICER') == '1')
+                                <a class="btn btn-danger btn-md mb-3" href="{{ url('management/branches/deleted') }}">
+                                    <span class="fa fa-archive"></span> Deleted Branches
                                 </a>
-
-                                <button type="button" class="btn btn-success mb-3" data-bs-toggle="modal"
-                                    data-bs-target="#addUserModal">
-                                    <span class="fa fa-plus"></span> Add User
+                            
+                                <button type="button" class="btn btn-success mb-3" data-toggle="modal"
+                                    data-target="#addBranchModal">
+                                    <span class="fa fa-plus"></span> Add Branch
                                 </button>
                             @endif
                         </div>
@@ -271,60 +47,80 @@ Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add
 
                     <div class="row">
                         <!-- Table Column -->
-                        <div class="col-lg-9 col-md-7">
-                            <form method="GET" action="{{ url('admin/profiling/users/active') }}" class="mb-3">
+                        <div class="col-lg-12 col-md-7">
+                            <form method="GET" action="{{ url('management/branches/active') }}" class="mb-3">
                                 <div class="input-group">
                                     <input type="text" name="search" id="searchInput" class="form-control"
-                                        placeholder="Search users..." value="{{ request('search') }}">
-                                    <button type="submit" class="btn btn-primary">
-                                        <span class="fa fa-search"></span> Search
-                                    </button>
+                                        placeholder="Search branches..." value="{{ request('search') }}">
+                                    <div class="input-group-append">
+                                        <button type="submit" class="btn btn-primary">
+                                            <span class="fa fa-search"></span> Search
+                                        </button>
+                                    </div>
                                 </div>
                             </form>
 
-                            <table id="profilingTable" class="table table-hover table-bordered table-sm">
+                            <table id="profilingTable" class="table table-hover table-bordered table-sm responsive">
                                 <thead>
                                     <tr>
-                                        <th class="align-middle text-center">Name</th>
-                                        <th class="align-middle text-center" width="130px">Role(s)</th>
-                                        <th class="align-middle text-center" width="110px">Action</th>
+                                        <th style="vertical-align: middle; text-align: center">No</th>
+                                        <th style="vertical-align: middle; text-align: center">Branch</th>
+                                        <th style="vertical-align: middle; text-align: center">Latitude</th>
+                                        <th style="vertical-align: middle; text-align: center">Longitude</th>
+                                        <th style="vertical-align: middle; text-align: center">Created By</th>
+                                        <th style="vertical-align: middle; text-align: center">Modified By</th>
+                                        <th style="vertical-align: middle; text-align: center" width="110px">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($users as $user)
+                                    @foreach ($branches as $branch)
                                         <tr>
-                                            <td class="align-middle text-start">
-                                                {{ $user->usr_last_name }}, {{ $user->usr_first_name }}
-                                                {{ $user->usr_middle_name }}
-                                                <br />
-                                                <small>{{ $user->usr_email }}</small>
-                                                <br />
-                                                <em><small>Last login: {{ getLastLogin($user->usr_id) }}</small></em>
+                                            <td style="vertical-align: middle; text-align: center">
+                                                {{ $loop->iteration }}
                                             </td>
-                                            <td class="align-middle text-center">
-                                                @if (!empty($user->roles))
-                                                    @foreach (explode(', ', $user->roles) as $role)
-                                                        <span class="badge bg-success">{{ $role }}</span>
-                                                    @endforeach
+                                            <td style="vertical-align: middle; text-align: center">
+                                                {{ $branch->branch_name }}
+                                            </td>
+                                            <td style="vertical-align: middle; text-align: center">
+                                                {{ $branch->branch_latitude }}
+                                            </td>
+                                            <td style="vertical-align: middle; text-align: center">
+                                                {{ $branch->branch_longitude }}
+                                            </td>
+                                            <td style="vertical-align: middle; text-align: center">
+                                                @if (!empty($branch->created_first_name))
+                                                    {{ $branch->created_first_name }} {{ $branch->created_last_name }} -
+                                                    {{ \Carbon\Carbon::parse($branch->branch_date_created)->format('m/d/Y | h:i A') }}
                                                 @else
-                                                    <span class="badge bg-danger">No Role Assigned</span>
+                                                    -
                                                 @endif
                                             </td>
-                                            <td class="align-middle text-center">
-                                                <a class="btn btn-warning btn-sm mb-1" href="javascript:void(0)"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#updateRoleModal-{{ $user->usr_id }}">
-                                                    <span class="fa fa-edit"></span>
-                                                </a>
-                                                <a class="btn btn-info btn-sm mb-1" href="javascript:void(0)"
-                                                    data-bs-toggle="modal" data-bs-target="#resetModal-{{ $user->usr_id }}">
-                                                    <span class="fa fa-key"></span>
-                                                </a>
-                                                @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1')
-                                                    <a class="btn btn-danger btn-sm mb-1" href="javascript:void(0)"
-                                                        data-bs-toggle="modal" data-bs-target="#deleteModal-{{ $user->usr_id }}">
-                                                        <span class="fa fa-trash"></span>
+                                            <td style="vertical-align: middle; text-align: center">
+                                                @if (!empty($branch->modified_first_name))
+                                                    {{ $branch->modified_first_name }}
+                                                    {{ $branch->modified_last_name }} -
+                                                    {{ \Carbon\Carbon::parse($branch->branch_date_modified)->format('m/d/Y | h:i A') }}
+                                                @else
+                                                    -
+                                                @endif
+                                            </td>
+                                            <td style="vertical-align: middle; text-align: center">
+                                                @if ($branch->branch_id != 1)
+                                                    <a class="btn btn-warning btn-sm mb-1" href="javascript:void(0)"
+                                                        data-toggle="modal"
+                                                        data-target="#updateBranchModal-{{ $branch->branch_id }}">
+                                                        <span class="fa fa-edit"></span>
                                                     </a>
+
+                                                    @if (session('SUPERADMIN') == '1' || session('ADMIN') == '1' || session('MANAGER') == '1')
+                                                        <a class="btn btn-danger btn-sm mb-1" href="javascript:void(0)"
+                                                            data-toggle="modal"
+                                                            data-target="#deleteModal-{{ $branch->branch_id }}">
+                                                            <span class="fa fa-trash"></span>
+                                                        </a>
+                                                    @endif
+                                                @else
+                                                    -
                                                 @endif
                                             </td>
                                         </tr>
@@ -332,257 +128,197 @@ Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add
                                 </tbody>
                             </table>
                         </div>
-
-                        <!-- Role Info Column -->
-                        <div class="col-lg-3 col-md-5">
-                            <div class="card">
-                                <div class="card-header bg-light">
-                                    <strong><i class="fa fa-info-circle"></i> Role Information</strong>
-                                </div>
-                                <div class="card-body overflow-auto">
-                                    @foreach ($roles as $role)
-                                        <div class="mb-3">
-                                            <h6 class="text-dark mb-1">
-                                                <i class="fa fa-user-tag"></i> {{ $role->rol_name }}
-                                            </h6>
-                                            <p class="text-muted small mb-0">
-                                                {{ $role->rol_description ?? 'No description available' }}
-                                            </p>
-                                            <hr>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    </section>
 
-    {{-- Add User Modal --}}
-    <div class="modal fade" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <form action="{{ url('admin/profiling/users/add') }}" method="POST">
-                    @csrf
-                    {{-- Hidden fields (filled by the location dropdowns) --}}
-                    <input type="hidden" name="region" id="add_hidden_region" value="">
-                    <input type="hidden" name="province" id="add_hidden_province" value="">
-                    <input type="hidden" name="municipality" id="add_hidden_municipality" value="">
-                    <input type="hidden" name="barangay" id="add_hidden_barangay" value="">
+    {{-- Add Branch Modal --}}
+    <div class="modal fade" id="addBranchModal" tabindex="-1" role="dialog" aria-labelledby="addBranchModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-md" role="document">
+            <form action="{{ url('management/branches/add') }}" method="POST">
+                @csrf
 
+                <div class="modal-content">
                     <div class="modal-header bg-success text-white">
-                        <h5 class="modal-title text-white" id="addUserModalLabel">
-                            <span class="fa fa-plus text-white"></span> Add User
+                        <h5 class="modal-title text-white" id="addBranchModalLabel">
+                            <span class="fa fa-plus text-white"></span> Add Branch
                         </h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                            aria-label="Close"></button>
+                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
                     </div>
 
                     <div class="modal-body">
                         <div class="row">
-                            {{-- First Name --}}
-                            <div class="col-md-4 mb-3">
-                                <label for="add_first_name">First Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="add_first_name" name="usr_first_name"
-                                    placeholder="First Name" required>
-                            </div>
-
-                            {{-- Middle Name --}}
-                            <div class="col-md-4 mb-3">
-                                <label for="add_middle_name">Middle Name</label>
-                                <input type="text" class="form-control" id="add_middle_name" name="usr_middle_name"
-                                    placeholder="Middle Name">
-                            </div>
-
-                            {{-- Last Name --}}
-                            <div class="col-md-4 mb-3">
-                                <label for="add_last_name">Last Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="add_last_name" name="usr_last_name"
-                                    placeholder="Last Name" required>
-                            </div>
-
-                            {{-- Email --}}
-                            <div class="col-md-6 mb-3">
-                                <label for="add_email">Email <span class="text-danger">*</span></label>
-                                <input type="email" class="form-control" id="add_email" name="usr_email" placeholder="Email"
-                                    required>
-                            </div>
-
-                            {{-- Mobile --}}
-                            <div class="col-md-6 mb-3">
-                                <label for="add_mobile">
-                                    Mobile Number
-                                    <small class="text-muted">(9123456789)</small>
-                                </label>
-                                <input type="number" class="form-control" id="add_mobile" name="usr_mobile"
-                                    placeholder="Mobile Number" oninput="this.value=this.value.slice(0,10)">
-                            </div>
-
-                            {{-- Street --}}
+                            {{-- Branch Name --}}
                             <div class="col-md-12 mb-3">
-                                <label for="add_street">Street</label>
-                                <input type="text" class="form-control" id="add_street" name="street"
-                                    placeholder="Street / House No. / Bldg.">
+                                <label for="add_branch_name">Branch Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="add_branch_name" name="branch_name"
+                                    placeholder="Branch Name" required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            {{-- Latitude --}}
+                            <div class="col-md-6 mb-2">
+                                <label for="add_branch_latitude">Latitude <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="add_branch_latitude"
+                                    name="branch_latitude" placeholder="Latitude" required readonly>
                             </div>
 
-                            {{-- Region --}}
-                            <div class="col-md-3 mb-3">
-                                <label for="add_region">Region</label>
-                                <select id="add_region" class="form-select">
-                                    <option value="">-- SELECT REGION --</option>
-                                    @foreach ($regions as $r)
-                                        <option value="{{ $r->reg_id }}" data-name="{{ $r->reg_name }}">
-                                            {{ $r->reg_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                            {{-- Longitude --}}
+                            <div class="col-md-6 mb-2">
+                                <label for="add_branch_longitude">Longitude <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="add_branch_longitude"
+                                    name="branch_longitude" placeholder="Longitude" required readonly>
                             </div>
+                        </div>
 
-                            {{-- Province --}}
-                            <div class="col-md-3 mb-3">
-                                <label for="add_province">Province</label>
-                                <select id="add_province" class="form-select" disabled>
-                                    <option value="">-- SELECT PROVINCE --</option>
-                                </select>
+                        <div class="row mb-2">
+                            <div class="col-md-12">
+                                <button type="button" class="btn btn-info btn-sm" id="pinMapBtn">
+                                    <span class="fa fa-map-marker-alt"></span> Pin Map
+                                </button>
+                                <small class="text-muted ml-2">Click the map to set branch location</small>
                             </div>
+                        </div>
 
-                            {{-- Municipality --}}
-                            <div class="col-md-3 mb-3">
-                                <label for="add_municipality">City/Municipality</label>
-                                <select id="add_municipality" class="form-select" disabled>
-                                    <option value="">-- SELECT MUNICIPALITY --</option>
-                                </select>
-                            </div>
-
-                            {{-- Barangay --}}
-                            <div class="col-md-3 mb-3">
-                                <label for="add_barangay">Barangay</label>
-                                <select id="add_barangay" class="form-select" disabled>
-                                    <option value="">-- SELECT BARANGAY --</option>
-                                </select>
+                        {{-- Map Container (hidden by default) --}}
+                        <div class="row" id="mapContainer" style="display: none;">
+                            <div class="col-md-12">
+                                <div id="branchMap"
+                                    style="width: 100%; height: 350px; border: 1px solid #ccc; border-radius: 4px;"></div>
+                                <small class="text-muted">
+                                    <span class="fa fa-info-circle"></span>
+                                    Click anywhere on the map to pin the branch location. You can also drag the marker.
+                                </small>
                             </div>
                         </div>
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">
                             <span class="fa fa-close"></span> Close
                         </button>
                         <button type="submit" class="btn btn-success">
-                            <span class="fa fa-save"></span> Save User
+                            <span class="fa fa-save"></span> Save Branch
                         </button>
                     </div>
-                </form>
-            </div>
+                </div>
+            </form>
         </div>
     </div>
 
-    @foreach ($users as $user)
-        {{-- Update User Modal --}}
-        <div class="modal fade" id="updateRoleModal-{{ $user->usr_id }}" tabindex="-1"
-            aria-labelledby="updateRoleModalLabel-{{ $user->usr_id }}" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form action="{{ url('admin/profiling/users/update/user', $user->usr_id) }}" method="POST">
-                        @csrf
-                        <div class="modal-header bg-warning">
-                            <h5 class="modal-title" id="updateRoleModalLabel-{{ $user->usr_id }}">
-                                Update User
+    @foreach ($branches as $branch)
+        {{-- Update Branch Modal --}}
+        <div class="modal fade" id="updateBranchModal-{{ $branch->branch_id }}" tabindex="-1" role="dialog"
+            aria-labelledby="updateBranchModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-md" role="document">
+                <form action="{{ url('management/branches/update/' . $branch->branch_id) }}" method="POST">
+                    @csrf
+                    <div class="modal-content">
+                        <div class="modal-header bg-warning text-black">
+                            <h5 class="modal-title text-black" id="updateBranchModalLabel-{{ $branch->branch_id }}">
+                                <span class="fa fa-edit"></span> Update Branch
                             </h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            <button type="button" class="close text-black" data-dismiss="modal">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
                         </div>
+
                         <div class="modal-body">
-                            <div class="mb-3">
-                                <label>Name</label>
-                                <div class="form-control-plaintext">
-                                    {{ $user->usr_first_name }} {{ $user->usr_last_name }}
+                            {{-- Branch Name --}}
+                            <div class="form-group">
+                                <label>Branch Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" name="branch_name"
+                                    value="{{ $branch->branch_name }}" required>
+                            </div>
+
+                            <div class="row">
+                                {{-- Latitude --}}
+                                <div class="col-md-6 mb-2">
+                                    <label>Latitude <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control update-branch-latitude"
+                                        id="update_branch_latitude_{{ $branch->branch_id }}" name="branch_latitude"
+                                        value="{{ $branch->branch_latitude }}" placeholder="Latitude" required readonly>
+                                </div>
+
+                                {{-- Longitude --}}
+                                <div class="col-md-6 mb-2">
+                                    <label>Longitude <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control update-branch-longitude"
+                                        id="update_branch_longitude_{{ $branch->branch_id }}" name="branch_longitude"
+                                        value="{{ $branch->branch_longitude }}" placeholder="Longitude" required
+                                        readonly>
                                 </div>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="roles-{{ $user->usr_id }}">Roles <span class="text-danger">*</span></label>
-                                <select class="select3 w-100" id="roles-{{ $user->usr_id }}" multiple="multiple"
-                                    data-placeholder="Select Role(s)" name="roles[]">
-                                    @foreach ($roles as $role)
-                                        <option value="{{ $role->rol_id }}" @if (isset($user->roles) && in_array($role->rol_name, explode(', ', $user->roles))) selected @endif>
-                                            {{ $role->rol_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                            <div class="row mb-2">
+                                <div class="col-md-12">
+                                    <button type="button" class="btn btn-info btn-sm update-pin-map-btn"
+                                        data-id="{{ $branch->branch_id }}">
+                                        <span class="fa fa-map-marker-alt"></span> Pin Map
+                                    </button>
+                                    <small class="text-muted ml-2">Click the map to change
+                                        branch location</small>
+                                </div>
+                            </div>
+
+                            {{-- Map Container --}}
+                            <div class="row update-map-container" id="updateMapContainer-{{ $branch->branch_id }}"
+                                style="display: none;">
+                                <div class="col-md-12">
+                                    <div id="updateBranchMap-{{ $branch->branch_id }}"
+                                        style="width: 100%; height: 350px; border: 1px solid #ccc; border-radius: 4px;">
+                                    </div>
+                                    <small class="text-muted">
+                                        <span class="fa fa-info-circle"></span>
+                                        Click anywhere on the map to repin the branch
+                                        location. You can also drag the marker.
+                                    </small>
+                                </div>
                             </div>
                         </div>
+
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal">
                                 <span class="fa fa-close"></span> Close
                             </button>
                             <button type="submit" class="btn btn-warning">
                                 <span class="fa fa-save"></span> Update
                             </button>
                         </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        {{-- Reset Password Modal --}}
-        <div class="modal fade" id="resetModal-{{ $user->usr_id }}" tabindex="-1"
-            aria-labelledby="resetModalLabel-{{ $user->usr_id }}" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form method="POST"
-                        action="{{ action('App\Http\Controllers\ProfilingController@users_reset_password', [$user->usr_id]) }}">
-                        @csrf
-                        <div class="modal-header bg-info">
-                            <h5 class="modal-title" id="resetModalLabel-{{ $user->usr_id }}">
-                                Please Confirm
-                            </h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <p>Are you sure you want to RESET this user's password to
-                                <strong>123456</strong>?
-                            </p>
-                            <small>{{ $user->usr_first_name }}
-                                {{ $user->usr_last_name }}<br>{{ $user->usr_email }}</small>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                                <span class="fa fa-close"></span> Close
-                            </button>
-                            <button type="submit" class="btn btn-info">
-                                <span class="fa fa-refresh"></span> Confirm Reset
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                </form>
             </div>
         </div>
 
         {{-- Delete Modal --}}
-        <div class="modal fade" id="deleteModal-{{ $user->usr_id }}" tabindex="-1"
-            aria-labelledby="deleteModalLabel-{{ $user->usr_id }}" aria-hidden="true">
-            <div class="modal-dialog">
+        <div class="modal fade" id="deleteModal-{{ $branch->branch_id }}" tabindex="-1" role="dialog"
+            aria-labelledby="exampleModalLabel" aria-hidden="true">
+            <div class="modal-dialog" role="document">
                 <div class="modal-content">
                     <form method="POST"
-                        action="{{ action('App\Http\Controllers\ProfilingController@users_delete', [$user->usr_id]) }}">
+                        action="{{ action('App\Http\Controllers\ManagementController@branches_delete', [$branch->branch_id]) }}">
                         @csrf
                         <div class="modal-header bg-danger text-white">
-                            <h5 class="modal-title text-white" id="deleteModalLabel-{{ $user->usr_id }}">
+                            <h5 class="modal-title text-white" id="exampleModalLabel">
                                 Please Confirm
                             </h5>
-                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                                aria-label="Close"></button>
+                            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
                         </div>
                         <div class="modal-body">
-                            <p>Are you sure you want to <strong>DELETE</strong> user
-                                <strong>{{ $user->usr_first_name }}
-                                    {{ $user->usr_last_name }}</strong>?
+                            <p>Are you sure you want to <strong>DELETE</strong> branch -
+                                <strong>{{ $branch->branch_name }}</strong>?
                             </p>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal">
                                 <span class="fa fa-close"></span> Close
                             </button>
                             <button type="submit" class="btn btn-danger">
@@ -594,21 +330,19 @@ Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add
             </div>
         </div>
     @endforeach
-@endsection
 
-@section('page_scripts')
     {{-- Dynamic Search While Typing --}}
     <script>
-        document.getElementById("searchInput").addEventListener("keyup", function () {
+        document.getElementById("searchInput").addEventListener("keyup", function() {
             let value = this.value.toLowerCase();
 
             // Select all tables with ID containing "Table"
             let tables = document.querySelectorAll('table[id*="Table"]');
 
-            tables.forEach(function (table) {
+            tables.forEach(function(table) {
                 let rows = table.querySelectorAll("tbody tr");
 
-                rows.forEach(function (row) {
+                rows.forEach(function(row) {
                     let text = row.innerText.toLowerCase();
                     row.style.display = text.includes(value) ? "" : "none";
                 });
@@ -616,120 +350,566 @@ Route::post('admin/profiling/users/add', [ProfilingController::class, 'users_add
         });
     </script>
 
-    {{-- Location dropdowns (Add User) --}}
+    {{-- Leaflet CSS (in your <head> or here) --}}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    {{-- Leaflet JS --}}
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    {{-- Add Branch Map Logic --}}
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const addRegionSel = document.getElementById('add_region');
-            const addProvSel = document.getElementById('add_province');
-            const addMuniSel = document.getElementById('add_municipality');
-            const addBrgySel = document.getElementById('add_barangay');
+        let branchMap = null;
+        let branchMarker = null;
+        let mapInitialized = false;
 
-            const addHiddenRegion = document.getElementById('add_hidden_region');
-            const addHiddenProv = document.getElementById('add_hidden_province');
-            const addHiddenMuni = document.getElementById('add_hidden_municipality');
-            const addHiddenBrgy = document.getElementById('add_hidden_barangay');
+        document.getElementById('pinMapBtn').addEventListener('click', function() {
+            const mapContainer = document.getElementById('mapContainer');
 
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-            const baseUrl = window.location.origin;
+            if (mapContainer.style.display === 'none') {
+                mapContainer.style.display = 'block';
 
-            function addResetSelect(el, placeholder) {
-                el.innerHTML = `<option value="">${placeholder}</option>`;
-                el.disabled = true;
+                if (!mapInitialized) {
+                    initBranchMap();
+                } else {
+                    // Leaflet needs a size invalidation when shown after being hidden
+                    setTimeout(() => branchMap.invalidateSize(), 100);
+                }
+            } else {
+                mapContainer.style.display = 'none';
             }
+        });
 
-            async function addLoadOptions(el, endpoint, textKey, valueKey, placeholder) {
-                el.innerHTML = '<option value="">Loading...</option>';
-                try {
-                    const response = await fetch(`${baseUrl}${endpoint}`, {
-                        method: 'GET',
-                        credentials: 'same-origin',
-                        headers: {
-                            'X-CSRF-TOKEN': csrfToken,
-                            'Accept': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    });
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                    const data = await response.json();
-                    el.innerHTML = `<option value="">${placeholder}</option>`;
-                    if (data && data.length > 0) {
-                        data.forEach(item => {
-                            el.insertAdjacentHTML('beforeend',
-                                `<option value="${item[valueKey]}" data-name="${item[textKey]}">${item[textKey]}</option>`
-                            );
-                        });
-                        el.disabled = false;
-                    } else {
-                        el.innerHTML = `<option value="">No options available</option>`;
+        function initBranchMap() {
+            mapInitialized = true;
+
+            const defaultLat = 7.1907;
+            const defaultLng = 125.4553;
+
+            branchMap = L.map('branchMap').setView([defaultLat, defaultLng], 13);
+
+            // OpenStreetMap tiles - free, no API key
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19,
+            }).addTo(branchMap);
+
+            // Try to get user's current location
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        branchMap.setView([lat, lng], 15);
+                    },
+                    function() {
+                        // Denied - stay on default
                     }
-                } catch (err) {
-                    console.error(`Error loading ${el.id}:`, err);
-                    el.innerHTML = `<option value="">Error loading data</option>`;
-                }
+                );
             }
 
-            addRegionSel.addEventListener('change', function () {
-                const regionId = this.value;
-                addHiddenRegion.value = this.options[this.selectedIndex]?.getAttribute('data-name') || '';
+            // Click map to place marker
+            branchMap.on('click', function(e) {
+                placeMarker(e.latlng);
+            });
+        }
 
-                addResetSelect(addProvSel, '-- SELECT PROVINCE --');
-                addResetSelect(addMuniSel, '-- SELECT MUNICIPALITY --');
-                addResetSelect(addBrgySel, '-- SELECT BARANGAY --');
-                addHiddenProv.value = '';
-                addHiddenMuni.value = '';
-                addHiddenBrgy.value = '';
+        function placeMarker(latlng) {
+            if (branchMarker) {
+                branchMap.removeLayer(branchMarker);
+            }
 
-                if (regionId) {
-                    addLoadOptions(addProvSel, `/locations/${regionId}/provinces`, 'prov_name', 'prov_id',
-                        '-- SELECT PROVINCE --');
+            branchMarker = L.marker(latlng, {
+                draggable: true
+            }).addTo(branchMap);
+            branchMarker.bindPopup('📍 Branch Location').openPopup();
+
+            updateCoordinates(latlng);
+
+            branchMarker.on('dragend', function(event) {
+                updateCoordinates(event.target.getLatLng());
+            });
+        }
+
+        function updateCoordinates(latlng) {
+            document.getElementById('add_branch_latitude').value = latlng.lat.toFixed(7);
+            document.getElementById('add_branch_longitude').value = latlng.lng.toFixed(7);
+        }
+
+        // Reset when modal closes
+        $('#addBranchModal').on('hidden.bs.modal', function() {
+            document.getElementById('add_branch_longitude').value = '';
+            document.getElementById('add_branch_latitude').value = '';
+            document.getElementById('mapContainer').style.display = 'none';
+
+            if (branchMarker && branchMap) {
+                branchMap.removeLayer(branchMarker);
+                branchMarker = null;
+            }
+
+            // Full reset so geolocation re-runs on next open
+            if (branchMap) {
+                branchMap.remove();
+                branchMap = null;
+            }
+
+            mapInitialized = false;
+        });
+    </script>
+
+    {{-- Update Branch Map Logic --}}
+    <script>
+        const updateMapInstances = {};
+
+        document.querySelectorAll('.update-pin-map-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                const id = this.dataset.id;
+                const mapContainer = document.getElementById('updateMapContainer-' + id);
+
+                if (mapContainer.style.display === 'none') {
+                    mapContainer.style.display = 'block';
+
+                    if (!updateMapInstances[id]) {
+                        initUpdateBranchMap(id);
+                    } else {
+                        setTimeout(() => updateMapInstances[id].map.invalidateSize(), 100);
+                    }
+                } else {
+                    mapContainer.style.display = 'none';
                 }
             });
+        });
 
-            addProvSel.addEventListener('change', function () {
-                const provId = this.value;
-                addHiddenProv.value = this.options[this.selectedIndex]?.getAttribute('data-name') || '';
+        function initUpdateBranchMap(id) {
+            const latInput = document.getElementById('update_branch_latitude_' + id);
+            const lngInput = document.getElementById('update_branch_longitude_' + id);
 
-                addResetSelect(addMuniSel, '-- SELECT MUNICIPALITY --');
-                addResetSelect(addBrgySel, '-- SELECT BARANGAY --');
-                addHiddenMuni.value = '';
-                addHiddenBrgy.value = '';
+            const existingLat = parseFloat(latInput.value) || 7.1907;
+            const existingLng = parseFloat(lngInput.value) || 125.4553;
 
-                if (provId) {
-                    addLoadOptions(addMuniSel, `/locations/${provId}/municipalities`, 'mun_name', 'mun_id',
-                        '-- SELECT MUNICIPALITY --');
+            const map = L.map('updateBranchMap-' + id).setView([existingLat, existingLng], 15);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19,
+            }).addTo(map);
+
+            // Auto-pin existing coordinates
+            let marker = L.marker([existingLat, existingLng], {
+                draggable: true
+            }).addTo(map);
+            marker.bindPopup('📍 Branch Location').openPopup();
+
+            marker.on('dragend', function(event) {
+                updateUpdateCoordinates(id, event.target.getLatLng());
+            });
+
+            map.on('click', function(e) {
+                if (marker) map.removeLayer(marker);
+
+                marker = L.marker(e.latlng, {
+                    draggable: true
+                }).addTo(map);
+                marker.bindPopup('📍 Branch Location').openPopup();
+                updateUpdateCoordinates(id, e.latlng);
+
+                marker.on('dragend', function(event) {
+                    updateUpdateCoordinates(id, event.target.getLatLng());
+                });
+            });
+
+            updateMapInstances[id] = {
+                map,
+                marker
+            };
+        }
+
+        function updateUpdateCoordinates(id, latlng) {
+            document.getElementById('update_branch_latitude_' + id).value = latlng.lat.toFixed(7);
+            document.getElementById('update_branch_longitude_' + id).value = latlng.lng.toFixed(7);
+        }
+
+        // Cleanup on modal close
+        document.querySelectorAll('[id^="updateBranchModal-"]').forEach(function(modal) {
+            $(modal).on('hidden.bs.modal', function() {
+                const id = this.id.replace('updateBranchModal-', '');
+                const mapContainer = document.getElementById('updateMapContainer-' + id);
+
+                if (mapContainer) mapContainer.style.display = 'none';
+
+                if (updateMapInstances[id]) {
+                    updateMapInstances[id].map.remove();
+                    delete updateMapInstances[id];
                 }
-            });
-
-            addMuniSel.addEventListener('change', function () {
-                const muniId = this.value;
-                addHiddenMuni.value = this.options[this.selectedIndex]?.getAttribute('data-name') || '';
-
-                addResetSelect(addBrgySel, '-- SELECT BARANGAY --');
-                addHiddenBrgy.value = '';
-
-                if (muniId) {
-                    addLoadOptions(addBrgySel, `/locations/${muniId}/barangays`, 'brg_name', 'brg_id',
-                        '-- SELECT BARANGAY --');
-                }
-            });
-
-            addBrgySel.addEventListener('change', function () {
-                addHiddenBrgy.value = this.options[this.selectedIndex]?.getAttribute('data-name') || '';
-            });
-
-            // Reset modal fields on close
-            document.getElementById('addUserModal').addEventListener('hidden.bs.modal', function () {
-                this.querySelector('form').reset();
-                addResetSelect(addProvSel, '-- SELECT PROVINCE --');
-                addResetSelect(addMuniSel, '-- SELECT MUNICIPALITY --');
-                addResetSelect(addBrgySel, '-- SELECT BARANGAY --');
-                addHiddenRegion.value = '';
-                addHiddenProv.value = '';
-                addHiddenMuni.value = '';
-                addHiddenBrgy.value = '';
             });
         });
     </script>
 @endsection
 
-Route::post('admin/profiling/users/import', [ProfilingController::class, 'users_import']);
+// START BRANCHES
+    public function branches_active(Request $request)
+    {
+        $search = $request->search ?? '';
+
+        $query = DB::table('branches')
+            ->leftJoin('users as creator', 'branches.branch_created_by', '=', 'creator.usr_id')
+            ->leftJoin('users as modifier', 'branches.branch_modified_by', '=', 'modifier.usr_id')
+            ->where('branches.branch_id', '!=', 1)
+            ->where('branches.branch_active', '=', '1');
+
+        $query->select(
+            'branches.branch_id',
+            'branches.branch_name',
+            'branches.branch_latitude',
+            'branches.branch_longitude',
+            'branches.branch_date_created',
+            'branches.branch_date_modified',
+            'branches.branch_active',
+
+            // Created by
+            'creator.usr_first_name as created_first_name',
+            'creator.usr_last_name as created_last_name',
+
+            // Modified by
+            'modifier.usr_first_name as modified_first_name',
+            'modifier.usr_last_name as modified_last_name'
+        );
+
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('branches.branch_name', 'LIKE', "%$search%")
+                    ->orWhere('branches.branch_latitude', 'LIKE', "%$search%")
+                    ->orWhere('branches.branch_longitude', 'LIKE', "%$search%")
+                    ->orWhere('creator.usr_first_name', 'LIKE', "%$search%")
+                    ->orWhere('creator.usr_last_name', 'LIKE', "%$search%")
+                    ->orWhere('modifier.usr_first_name', 'LIKE', "%$search%")
+                    ->orWhere('modifier.usr_last_name', 'LIKE', "%$search%");
+            });
+        }
+
+        $query->orderBy('branches.branch_name', 'asc');
+
+        $branches = $query->paginate(500);
+
+        return view('management.branches.active', compact('branches', 'search'));
+    }
+
+    public function branches_deleted(Request $request)
+    {
+        $search = $request->search ?? '';
+
+        $query = DB::table('branches')
+            ->leftJoin('users as creator', 'branches.branch_created_by', '=', 'creator.usr_id')
+            ->leftJoin('users as modifier', 'branches.branch_modified_by', '=', 'modifier.usr_id')
+            ->where('branches.branch_id', '!=', 1)
+            ->where('branches.branch_active', '=', '0');
+
+        $query->select(
+            'branches.branch_id',
+            'branches.branch_name',
+            'branches.branch_date_created',
+            'branches.branch_date_modified',
+            'branches.branch_active',
+
+            // Created by
+            'creator.usr_first_name as created_first_name',
+            'creator.usr_last_name as created_last_name',
+
+            // Modified by
+            'modifier.usr_first_name as modified_first_name',
+            'modifier.usr_last_name as modified_last_name'
+        );
+
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('branches.branch_name', 'LIKE', "%$search%")
+                    ->orWhere('creator.usr_first_name', 'LIKE', "%$search%")
+                    ->orWhere('creator.usr_last_name', 'LIKE', "%$search%")
+                    ->orWhere('modifier.usr_first_name', 'LIKE', "%$search%")
+                    ->orWhere('modifier.usr_last_name', 'LIKE', "%$search%");
+            });
+        }
+
+        $query->orderBy('branches.branch_name', 'asc');
+
+        $branches = $query->paginate(500);
+
+        return view('management.branches.deleted', compact('branches', 'search'));
+    }
+
+    public function branches_add(Request $request)
+    {
+        $request->validate([
+            'branch_name' => 'required|string|max:255',
+            'branch_longitude' => 'required|string|max:255',
+            'branch_latitude' => 'required|string|max:255',
+        ]);
+
+        // Check if branch already exists (active or inactive)
+        $existingBranch = DB::table('branches')
+            ->where('branch_name', $request->branch_name)
+            ->first();
+
+        // If existing branch found
+        if ($existingBranch) {
+
+            // If inactive, reactivate it
+            if ($existingBranch->branch_active == 0) {
+
+                DB::table('branches')
+                    ->where('branch_id', $existingBranch->branch_id)
+                    ->update([
+                        'branch_active' => 1,
+                    ]);
+
+                // RESTORE RELATED RECORDS (add this block)
+                DB::table('service_package_areas')
+                    ->where('branch_id', $existingBranch->branch_id)
+                    ->update(['svcpa_active' => 1]);
+
+                DB::table('service_package_area_termites')
+                    ->where('branch_id', $existingBranch->branch_id)
+                    ->update(['svcpat_active' => 1]);
+
+                DB::table('service_package_area_devices')
+                    ->where('branch_id', $existingBranch->branch_id)
+                    ->update(['svcpad_active' => 1]);
+
+                DB::table('service_package_area_locations')
+                    ->where('branch_id', $existingBranch->branch_id)
+                    ->update(['svcpal_active' => 1]);
+
+                logUserActivity('Manage Branches', 'Reactivated branch ' . $request->branch_name);
+
+                session()->flash('successMessage', 'Existing branch has been reactivated.');
+                return redirect()->back();
+            }
+
+            // If already active
+            session()->flash('errorMessage', 'Branch already exists.');
+            return redirect()->back();
+        }
+
+        // Create new branch
+        $branch_id = DB::table('branches')->insertGetId([
+            'branch_uuid' => generateuuid(),
+            'branch_name' => strtoupper($request->branch_name),
+            'branch_longitude' => $request->branch_longitude,
+            'branch_latitude' => $request->branch_latitude,
+            'branch_date_created' => Carbon::now(),
+            'branch_created_by' => session('usr_id'),
+            'branch_active' => 1,
+        ]);
+
+        $areas = [
+            ['svcpa_area' => 'ATTIC', 'svcpa_cost' => 10.00],
+            ['svcpa_area' => 'BASEMENT', 'svcpa_cost' => 20.00],
+            ['svcpa_area' => 'BATHROOM', 'svcpa_cost' => 30.00],
+            ['svcpa_area' => 'BEDROOM', 'svcpa_cost' => 40.00],
+            ['svcpa_area' => 'DINING ROOM', 'svcpa_cost' => 50.00],
+            ['svcpa_area' => 'GARAGE', 'svcpa_cost' => 60.00],
+            ['svcpa_area' => 'GARDEN/YARD', 'svcpa_cost' => 70.00],
+            ['svcpa_area' => 'KITCHEN', 'svcpa_cost' => 80.00],
+            ['svcpa_area' => 'LIVING ROOM', 'svcpa_cost' => 90.00],
+            ['svcpa_area' => 'OFFICE/STUDY', 'svcpa_cost' => 100.00],
+            ['svcpa_area' => 'OTHERS', 'svcpa_cost' => 0.00],
+            ['svcpa_area' => 'STORAGE ROOM', 'svcpa_cost' => 110.00],
+            ['svcpa_area' => 'WHOLE PROPERTY', 'svcpa_cost' => 120.00],
+        ];
+
+        $servicePackageAreas = [];
+
+        foreach ($areas as $area) {
+            $servicePackageAreas[] = [
+                'svcpa_uuid' => generateuuid(),
+                'branch_id' => $branch_id,
+                'svcpa_area' => $area['svcpa_area'],
+                'svcpa_cost' => $area['svcpa_cost'],
+                'svcpa_date_created' => Carbon::now(),
+                'svcpa_created_by' => session('usr_id'),
+                'svcpa_active' => 1,
+            ];
+        }
+
+        DB::table('service_package_areas')->insert($servicePackageAreas);
+
+        $termites = [
+            ['svcpat_sqm_details' => '1sqm - 50sqm', 'svcpat_cost' => 10000.00],
+            ['svcpat_sqm_details' => '51sqm - 100sqm', 'svcpat_cost' => 184.00],
+            ['svcpat_sqm_details' => '101sqm - 500sqm', 'svcpat_cost' => 150.00],
+            ['svcpat_sqm_details' => '501sqm - 1000sqm', 'svcpat_cost' => 120.00],
+            ['svcpat_sqm_details' => '1001sqm - 999999sqm', 'svcpat_cost' => 100.00],
+        ];
+
+        $servicePackageAreaTermites = [];
+
+        foreach ($termites as $termite) {
+            $servicePackageAreaTermites[] = [
+                'svcpat_uuid' => generateuuid(),
+                'branch_id' => $branch_id,
+                'svcpat_sqm_details' => $termite['svcpat_sqm_details'],
+                'svcpat_cost' => $termite['svcpat_cost'],
+                'svcpat_date_created' => Carbon::now(),
+                'svcpat_created_by' => session('usr_id'),
+                'svcpat_active' => 1,
+            ];
+        }
+
+        DB::table('service_package_area_termites')->insert($servicePackageAreaTermites);
+
+        DB::table('service_package_area_devices')->insert([
+            'svcpad_uuid' => generateuuid(),
+            'branch_id' => $branch_id,
+            'svcpad_cost' => 15000,
+            'svcpad_date_created' => Carbon::now(),
+            'svcpad_created_by' => session('usr_id'),
+            'svcpad_active' => 1,
+        ]);
+
+        DB::table('service_package_area_locations')->insert([
+            'svcpal_uuid' => generateuuid(),
+            'branch_id' => $branch_id,
+            'svcpal_first_cost' => 100.00,
+            'svcpal_succeeding_cost' => 10.00,
+            'svcpal_date_created' => Carbon::now(),
+            'svcpal_created_by' => session('usr_id'),
+            'svcpal_active' => 1,
+        ]);
+
+        logUserActivity('Manage Branches', 'Added new branch ' . $request->branch_name);
+        session()->flash('successMessage', 'Branch has been added.');
+        return redirect()->back();
+    }
+
+    public function branches_update(Request $request, $branch_id)
+    {
+        // Validate request
+        $request->validate([
+            'branch_name' => 'required|string|max:255',
+            'branch_latitude' => 'required|numeric',
+            'branch_longitude' => 'required|numeric',
+        ]);
+
+        DB::table('branches')
+            ->where('branch_id', $branch_id)
+            ->update([
+                'branch_name' => strtoupper($request->branch_name),
+                'branch_latitude' => $request->branch_latitude,
+                'branch_longitude' => $request->branch_longitude,
+                'branch_date_modified' => Carbon::now(),
+                'branch_modified_by' => session('usr_id'),
+            ]);
+
+        logUserActivity('Manage Branches', 'Updated branch ' . $request->branch_name);
+
+        session()->flash('successMessage', 'Branch has been updated.');
+        return redirect()->back();
+    }
+
+    public function branches_delete(Request $request, $branch_id)
+    {
+        $branch = DB::table('branches')
+            ->where('branch_id', '=', $branch_id)
+            ->first();
+
+        if (!$branch) {
+            alert()->error('Client not found.');
+            return redirect()->back();
+        }
+
+        // Deactivate branch
+        DB::table('branches')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'branch_date_modified' => Carbon::now(),
+                'branch_modified_by' => session('usr_id'),
+                'branch_active' => 0,
+            ]);
+
+        // Deactivate related service package areas
+        DB::table('service_package_areas')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'svcpa_active' => 0,
+            ]);
+
+        // Deactivate related termites
+        DB::table('service_package_area_termites')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'svcpat_active' => 0,
+            ]);
+
+        // Deactivate related devices
+        DB::table('service_package_area_devices')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'svcpad_active' => 0,
+            ]);
+
+        // Deactivate related locations
+        DB::table('service_package_area_locations')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'svcpal_active' => 0,
+            ]);
+
+        logUserActivity('Manage Branches', 'Deleted branch ' . $branch->branch_name);
+
+        session()->flash('successMessage', 'Branch has been Deleted.');
+        return redirect()->back();
+    }
+
+    public function branches_restore(Request $request, $branch_id)
+    {
+        $branch = DB::table('branches')
+            ->where('branch_id', '=', $branch_id)
+            ->first();
+
+        if (!$branch) {
+            alert()->error('Client not found.');
+            return redirect()->back();
+        }
+
+        // Restore branch
+        DB::table('branches')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'branch_date_modified' => Carbon::now(),
+                'branch_modified_by' => session('usr_id'),
+                'branch_active' => 1,
+            ]);
+
+        // Restore related service package areas
+        DB::table('service_package_areas')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'svcpa_active' => 1,
+            ]);
+
+        // Restore related termites
+        DB::table('service_package_area_termites')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'svcpat_active' => 1,
+            ]);
+
+        // Restore related devices
+        DB::table('service_package_area_devices')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'svcpad_active' => 1,
+            ]);
+
+        // Restore related locations
+        DB::table('service_package_area_locations')
+            ->where('branch_id', '=', $branch_id)
+            ->update([
+                'svcpal_active' => 1,
+            ]);
+
+        logUserActivity('Manage Branches', 'Restored branch ' . $branch->branch_name);
+
+        session()->flash('successMessage', 'Branch has been Restored.');
+        return redirect()->back();
+    }
+    // END BRANCHES
